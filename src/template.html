@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>F1 – Gran Premio 3D · Edición Definitiva</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700;1,900&display=swap" rel="stylesheet">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div id="nojs" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b0d12;color:#e8eef6;font-family:-apple-system,Helvetica,Arial,sans-serif;z-index:2147483647;overflow:auto">
+<div style="max-width:620px;line-height:1.45">
+<div style="font-size:44px;font-weight:900;font-style:italic;color:#e10600">F1</div>
+<h2 style="margin:6px 0 12px;font-size:22px">⚠️ Esta vista previa no puede ejecutar el juego</h2>
+<p style="margin:0 0 10px">Estás viendo el archivo con un visor de documentos (por ejemplo, la vista previa de <b>Archivos</b>, <b>Google Drive</b> o <b>Claude</b> en el iPhone). Esos visores muestran la página pero <b>no ejecutan programas</b>, así que ningún juego 3D puede arrancar ahí.</p>
+<p style="margin:0 0 10px"><b>En una computadora:</b> abrí el archivo con doble clic en Chrome, Edge, Firefox o Safari.</p>
+<p style="margin:0">En el iPhone hay que abrirlo en <b>Safari o Chrome desde una dirección web</b>, por ejemplo subiendo el archivo a GitHub Pages.</p>
+</div></div>
+<script>(function(){var n=document.getElementById("nojs");if(n)n.parentNode.removeChild(n);})();</script>
+<div id="loader">
+  <div class="ld-bg"></div>
+  <div class="ld-box">
+    <div class="ld-logo"><span class="f1">F1</span></div>
+    <div class="ld-sub">GRAN PREMIO 3D · <em>Edición Definitiva</em></div>
+    <div class="ld-title" id="ld-title">Cargando</div>
+    <div class="ld-bar"><div id="ld-fill"></div></div>
+    <div class="ld-step" id="ld-step">Cargando motor gráfico…</div>
+    <div class="ld-tip" id="ld-tip"></div>
+  </div>
+  <div class="ld-lights"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<canvas id="gl"></canvas>
+<canvas id="lens"></canvas>
+<div id="fxv"></div>
+<div id="flash"></div>
+<div id="bolt"></div>
+
+<!-- ======================= HUD ======================= -->
+<div id="hud" class="hidden">
+  <div id="h-top">
+    <div id="h-pos"><span id="h-posn">P1</span><small id="h-posof">/20</small></div>
+    <div id="h-lapbox">
+      <div id="h-lap">VUELTA 1/5</div>
+      <div id="h-time">0:00.000</div>
+      <div id="h-sub"><span>Últ <b id="h-last">—</b></span><span>Mejor <b id="h-best">—</b></span></div>
+      <div id="h-sectors"><i></i><i></i><i></i></div>
+      <div id="h-delta" class="hidden">+0.000</div>
+    </div>
+  </div>
+  <div id="tower"></div>
+  <div id="h-msg"></div>
+  <div id="ticker"></div>
+  <div id="vsc" class="hidden"><b>VSC</b> <span id="vsc-txt">VIRTUAL SAFETY CAR</span></div>
+  <div id="flag-hud" class="hidden"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="tvg"></div>
+  <div id="comm"></div>
+  <div id="wheelhud"></div>
+  <div id="mirror"></div>
+  <div id="penalty-tag" class="hidden"></div>
+  <div id="stewards"></div>
+  <div id="wx"></div>
+  <div id="h-lights" class="hidden"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="h-radio" class="hidden"><div class="rhead">📻 RADIO DEL EQUIPO</div><div id="h-radiotxt"></div></div>
+  <div id="dash">
+    <div id="leds"></div>
+    <div id="d-main">
+      <div id="d-speed"><span id="h-speed">0</span><small id="h-unit">km/h</small></div>
+      <div id="d-gear">N</div>
+    </div>
+    <div id="d-bars">
+      <div class="bar"><label>ERS</label><div class="track"><div id="ers-fill"></div></div><span id="ers-mode"></span></div>
+      <div id="d-flags"><span id="drs">DRS</span><span id="tow">REBUFO</span><span id="lim">PIT</span></div>
+    </div>
+  </div>
+  <div id="tyrebox">
+    <div id="tyre-car">
+      <div class="tw" id="tw0"></div><div class="tw" id="tw1"></div>
+      <div id="wingdmg"></div>
+      <div class="tw" id="tw2"></div><div class="tw" id="tw3"></div>
+    </div>
+    <div id="tyre-info">
+      <div><b id="ti-comp">M</b> <span id="ti-name">Medio</span></div>
+      <div>Desgaste <b id="ti-wear">0%</b> · <span id="ti-temp">90°</span></div>
+      <div id="ti-life">Vida ≈ — v.</div>
+      <div id="ti-dmg"></div>
+      <div id="ti-fuel"></div>
+      <div id="boxsel">BOX <span class="hint" data-act="box"></span>: <span class="hint" data-act="compPrev"></span><button data-c="S">S</button><button data-c="M">M</button><button data-c="H">H</button><button data-c="I">I</button><button data-c="W">W</button><span class="hint" data-act="compNext"></span></div>
+    </div>
+  </div>
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div id="h-cam"></div>
+  <div id="touch" class="hidden">
+    <div class="tl" id="t-btns"><button id="t-left">◀</button><button id="t-right">▶</button></div>
+    <div id="t-slide"><div class="hint">Deslizá para girar</div><div id="t-knob"></div></div>
+    <div id="t-tiltinfo">📱 Inclinación</div>
+    <div class="tr"><button id="t-brake">FRENO</button><button id="t-gas">ACELERAR</button></div>
+    <div class="ttop"><button id="t-drs">DRS</button><button id="t-ers">ERS</button><button id="t-ersm">⚡N</button><button id="t-box">BOX</button><button id="t-comp">H</button><button id="t-cam">🎥</button><button id="t-pause">❚❚</button></div>
+  </div>
+</div>
+
+<!-- ======================= PANTALLAS ======================= -->
+<div id="screens">
+  <!-- Menú principal -->
+  <section id="s-menu" class="screen">
+    <div class="menu-wrap">
+      <div class="logo"><span class="f1">F1</span><div class="sub">GRAN PREMIO 3D · <em>Edición Definitiva</em></div></div>
+      <nav class="mainnav">
+        <button data-go="quick" class="big">🏁 Carrera rápida <small>Elegí piloto, circuito, clima y largá</small></button>
+        <button data-go="career" class="big">🏆 Modo carrera <small>Como piloto o como dueño de escudería</small></button>
+        <button data-go="tt" class="big">⏱️ Contrarreloj <small>Vuelta perfecta contra tu fantasma</small></button>
+        <div class="row2"><button data-go="scenarios">📜 Escenarios</button><button data-go="training">🎓 Entrenamiento de frenada</button></div>
+        <div class="row2"><button data-go="challenges">🎯 Desafíos</button><button data-go="garage">🎨 Mi auto</button></div>
+        <div class="row2"><button data-go="replays">🎬 Repeticiones</button><button data-go="album">📷 Álbum</button></div>
+        <div class="row2"><button data-go="settings">⚙️ Ajustes</button><button data-go="controls">🎮 Controles</button></div>
+        <button id="fs-btn" class="hidden">⛶ Pantalla completa</button>
+      </nav>
+      <div class="foot">26 circuitos con trazado real · datos de pistas: bacinger/f1-circuits (MIT) · juego no oficial, sin relación con Formula 1</div>
+    </div>
+  </section>
+
+  <!-- Configuración de carrera rápida / contrarreloj -->
+  <section id="s-setup" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2 id="setup-title">Carrera rápida</h2></header>
+      <div class="setup-grid">
+        <div>
+          <h3>Circuito</h3>
+          <div id="track-list" class="cards"></div>
+        </div>
+        <div>
+          <div id="driver-pick">
+            <h3>Tu piloto</h3>
+            <div id="driver-list" class="drivers"></div>
+            <div id="car-info"></div>
+          </div>
+          <div class="opts" id="setup-opts"></div>
+          <button id="setup-go" class="cta">LARGAR ▶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modo carrera: inicio -->
+  <section id="s-career" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2>Modo carrera</h2></header>
+      <div id="career-body"></div>
+    </div>
+  </section>
+
+  <!-- Hub del fin de semana -->
+  <section id="s-hub" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back" data-to="menu">⌂</button><h2 id="hub-title">Temporada</h2><div id="hub-money"></div></header>
+      <div class="tabs" id="hub-tabs"></div>
+      <div id="hub-body"></div>
+    </div>
+  </section>
+
+  <!-- Ajustes -->
+  <section id="s-settings" class="screen hidden">
+    <div class="panel">
+      <header><button class="back">←</button><h2>Ajustes</h2></header>
+      <div class="opts" id="settings-opts"></div>
+    </div>
+  </section>
+
+  <!-- Controles -->
+  <section id="s-controls" class="screen hidden">
+    <div class="panel wide" style="width:min(900px,100%)">
+      <header><button class="back">←</button><h2>Controles</h2></header>
+      <div id="pad-status" class="mut" style="margin-bottom:8px"></div>
+      <div id="controls-body"></div>
+      <div class="opts" id="controls-opts"></div>
+      <div class="actions"><button id="ctl-reset">Restaurar controles por defecto</button></div>
+    </div>
+  </section>
+
+  <!-- Pausa -->
+  <section id="s-pause" class="screen hidden overlay">
+    <div class="panel small">
+      <h2>Pausa</h2>
+      <div class="col">
+        <button id="p-resume" class="cta">Continuar</button>
+        <button id="p-replay">🎬 Repetición instantánea</button>
+        <button id="p-photo">📷 Modo foto</button>
+        <button id="p-restart">Reiniciar sesión</button>
+        <button id="p-settings">Ajustes</button>
+        <button id="p-quit">Abandonar sesión</button>
+      </div>
+      <h4 class="mut" style="margin:14px 0 6px">Controles</h4><div id="pause-binds"></div>
+    </div>
+  </section>
+
+  <section id="s-replays" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2>🎬 Repeticiones</h2></header>
+      <div id="replays-body"></div>
+    </div>
+  </section>
+  <section id="s-album" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2>📷 Álbum de podios</h2></header>
+      <div id="album-body"></div>
+    </div>
+  </section>
+  <section id="s-challenges" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2>🎯 Desafíos semanales</h2></header>
+      <div id="chal-body"></div>
+    </div>
+  </section>
+  <section id="s-scen" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2>📜 Escenarios</h2></header>
+      <div id="scen-body"></div>
+    </div>
+  </section>
+  <section id="s-garage" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2>🎨 Mi auto y casco</h2></header>
+      <div id="garage-body"></div>
+    </div>
+  </section>
+  <!-- Resultados -->
+  <section id="s-results" class="screen hidden overlay">
+    <div class="panel wide">
+      <header><h2 id="res-title">Resultados</h2></header>
+      <div id="res-body"></div>
+      <div class="actions" id="res-actions"></div>
+    </div>
+  </section>
+</div>
+<div id="toast"></div>
+<div id="pad-nav"></div>
+<div id="replay-ui" class="hidden"></div>
+<div id="photo-vig"></div>
+<div id="photo-ui" class="hidden"></div>
+<div id="modal" class="hidden"></div>
+<div id="helmet-ov"></div>
+<div id="snd" class="hidden">🔊 Tocá la pantalla o una tecla para activar el sonido</div>
+<div id="podium-txt" class="hidden"></div>
+<div id="rotate"><div><div style="font-size:64px">📱↻</div><b>Girá el celular</b><div class="mut">El juego se juega en horizontal</div></div></div>
+
+<script>
+(function(){var tips=["Consejo: frená en línea recta antes de la curva, no mientras doblás.","Consejo: el DRS solo se abre en las zonas verdes del minimapa y a menos de 1 s del auto de adelante.","Consejo: con lluvia, poné intermedios (I) o de lluvia (W) apretando P para entrar a boxes.","Consejo: los neumáticos rinden mejor en su temperatura ideal: no los castigues de entrada.","Consejo: mantené Shift para el modo Overtake del ERS, pero gasta la batería rápido.","Consejo: podés cambiar todas las teclas y el joystick en el menú Controles.","Consejo: un choque a más de 150 km/h te deja fuera de carrera. ¡Cuidado con los toques!","Consejo: con la cámara cockpit (C) se siente mucho más la velocidad."];
+document.getElementById('ld-tip').textContent=tips[Math.floor(Math.random()*tips.length)];
+document.getElementById('ld-fill').style.width='12%';
+window.__ldTips=tips;})();
+// red de seguridad: cualquier error durante la carga se muestra en pantalla
+window.addEventListener('error',function(e){var L=document.getElementById('loader');if(L&&!L.classList.contains('hide')){var s=document.getElementById('ld-step');s.style.color='#ff8a80';s.style.whiteSpace='normal';s.textContent='Error al cargar: '+(e.message||e)+' · Si lo abriste desde la vista previa de Archivos o Drive del iPhone, esa vista no puede correr juegos 3D: abrilo en Safari o Chrome desde una dirección web.';}});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('ld-step').textContent='No se pudo descargar la librería 3D. Revisá tu conexión a internet y recargá la página.';document.getElementById('ld-step').style.color='#ff6b6b'"></script>
+<script>
+/*JS*/
+</script>
+</body>
+</html>

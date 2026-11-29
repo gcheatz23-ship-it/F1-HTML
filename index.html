@@ -399,6 +399,56 @@ body.touch #touch .ttop button,body.touch #t-pause{width:50px;height:40px;font-s
 body.touch #ticker{bottom:212px}
 body.touch #comm{left:50%;bottom:170px;transform:translateX(-50%);max-width:min(420px,60vw)}
 body.touch #comm.on{transform:translateX(-50%)}
+/* v31: menú en pantallas bajas (celular en horizontal con las barras de Safari): nunca se corta, logo a la izquierda y botones en dos columnas */
+#screens .screen{overflow-y:auto}
+#screens .screen>*{margin:auto}
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  #s-menu .menu-wrap{width:min(920px,100%);display:grid;grid-template-columns:minmax(170px,.75fr) 1.7fr;gap:18px;align-items:center}
+  #s-menu .logo{margin:0}
+  #s-menu .logo .f1{font-size:64px}
+  #s-menu .logo .sub{font-size:12px;letter-spacing:2px}
+  #s-menu .mainnav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #s-menu .mainnav .row2{display:contents}
+  #s-menu .mainnav button{padding:7px 10px;font-size:14px;min-height:0}
+  #s-menu .mainnav button.big{font-size:16px;padding:7px 12px}
+  #s-menu .mainnav button.big:first-child{grid-column:1/-1}
+  #s-menu .foot{grid-column:1/-1;font-size:10px;margin-top:0}
+}
+@media (max-height:360px) and (min-aspect-ratio:4/3){
+  #s-menu .mainnav button.big small{display:none}
+  #s-menu .foot{display:none}
+  #s-menu .logo .f1{font-size:52px}
+}
+/* v31: HUD de carrera en celular horizontal (pantallas bajas, ej. Safari con barras): cada cosa en su lugar, nada encima de los pedales */
+@media (max-height:500px){
+  body.touch #h-top{left:6px;top:6px;transform:scale(.58)}
+  body.touch #penalty-tag{left:6px;top:50px;font-size:10px;padding:1px 6px}
+  body.touch #tower{top:66px;left:6px;transform:scale(.55)}
+  body.touch #minimap{width:84px;height:84px;top:6px;right:6px}
+  body.touch #wx{display:none}
+  body.touch #touch .ttop{top:6px;bottom:auto;left:50%;transform:translateX(-50%);gap:4px}
+  body.touch #touch .ttop button,body.touch #t-pause{width:40px;height:32px;font-size:11px;border-radius:8px;border-width:1px}
+  body.touch #h-radio{top:44px;font-size:11px;max-width:40vw;padding:4px 8px}
+  body.touch #h-radio .rhead{font-size:9px}
+  body.touch #vsc{top:44px;transform:translateX(-50%) scale(.7);transform-origin:top center}
+  body.touch #ticker{top:44px;bottom:auto;transform:translateX(-50%) scale(.75);transform-origin:top center}
+  body.touch #prompt{top:44px;bottom:auto;transform:translateX(-50%) scale(.7);transform-origin:top center}
+  body.touch #h-msg{top:30%;font-size:22px}
+  body.touch #h-lights{top:44px}
+  body.touch #flag-hud{top:96px;right:6px;transform:scale(.6);transform-origin:right top}
+  body.touch #stewards{top:118px;right:6px;transform:scale(.6);transform-origin:right top;max-width:60vw}
+  body.touch #stewards>*:nth-child(n+3){display:none}
+  body.touch #tvg{left:6px;right:auto;top:150px;transform:scale(.55);transform-origin:left top}
+  body.touch #comm{bottom:92px;max-width:44vw}
+  body.touch #comm span{font-size:11px!important;padding:3px 8px}
+  body.touch #dash{bottom:2px;transform:translateX(-50%) scale(.5)}
+  body.touch #touch .tr{right:8px;bottom:8px;gap:8px}
+  body.touch #touch .tr #t-brake{width:84px;height:84px;font-size:13px}
+  body.touch #touch .tr #t-gas{width:92px;height:112px;font-size:13px}
+  body.touch #t-slide{height:55%;width:40%}
+  body.touch #t-slide .hint{padding:14px 18px;font-size:11px;left:12px;bottom:12px}
+}
+@media (max-height:500px){ #snd{top:auto!important;bottom:84px!important;font-size:12px!important;padding:5px 12px!important} }
 
 </style>
 </head>
