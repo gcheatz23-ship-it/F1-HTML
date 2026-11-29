@@ -2,6 +2,31 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.2 — Pantalla completa y escaneo de celulares
+
+### Arreglos
+- **El botón "Pantalla completa" no hacía nada en el iPhone.** Safari en el iPhone no permite poner una página web en pantalla completa.
+  - En el iPhone, el botón ahora explica el único método que funciona: **Compartir → Agregar a pantalla de inicio** y abrir el juego desde ese ícono.
+  - En Android y iPad usa la pantalla completa del navegador, y tocándolo de nuevo se sale.
+  - Si el juego ya está abierto como app, el botón no aparece.
+- **Se agregó lo necesario para instalarlo como app:** el manifiesto web (`manifest.webmanifest`) y los íconos. Desde la pantalla de inicio se abre ocupando toda la pantalla, en horizontal y sin las barras de Safari o Chrome.
+- **Superposiciones en celulares chicos o angostos**, encontradas con el escaneo:
+  - En celulares de hasta 760 px de ancho, la fila de botones táctiles chocaba con el tiempo de vuelta y la radio. Ahora empieza después del tiempo, con botones un poco más chicos.
+  - Con Safety Car o VSC, el cartel tapaba la radio y las preguntas de estrategia. Ahora esas dos bajan debajo del cartel.
+  - La pregunta de estrategia y la radio repetían el mismo texto y se encimaban. Mientras la pregunta está abierta, la radio se oculta.
+  - En pantallas de hasta 320 px de alto, los avisos de los comisarios tocaban el pedal de acelerar. Ahora pedales, tablero y avisos son más chicos.
+  - La etiqueta de penalización se metía debajo del tiempo de vuelta. Ahora está más abajo y más angosta.
+  - El aviso "Tocá la pantalla para activar el sonido" tapaba botones del menú, de la configuración y de los resultados. En pantallas táctiles ya no aparece: el primer toque activa el sonido igual.
+  - En pantallas muy bajas, el botón de pantalla completa del menú quedaba fuera de la pantalla.
+
+### Cómo se probó
+El escaneo automático recorre 12 tamaños de celular en horizontal:
+- iPhone SE, iPhone 13 mini, iPhone 16 y iPhone 16 Pro Max, cada uno con las barras de Safari y como app.
+- Android chico, Android con barras de Chrome y Android grande.
+- Un celular muy chico de 568×280.
+
+En cada uno revisa el menú, la configuración de la carrera, la carrera (con radio, comisarios, bandera y comentarista a la vez), la carrera con pregunta de estrategia, Safety Car y gráfico de TV al mismo tiempo, la pausa, el podio y los resultados. Resultado: **84 de 84 pantallas sin superposiciones ni elementos fuera de pantalla.**
+
 ## v1.1 — Celular en horizontal
 
 ### Arreglos
