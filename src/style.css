@@ -484,3 +484,13 @@ body.touch #snd{display:none!important}
   body.touch #penalty-tag{top:48px}
   body.touch #tower{top:64px}
 }
+/* v1.2: últimos ajustes del escaneo */
+@media (max-height:500px){
+  body.touch #penalty-tag{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px}
+  body.touch #vsc:not(.hidden) ~ #prompt,body.touch #vsc:not(.hidden) ~ #h-radio{top:86px}
+  body.touch #prompt{max-width:56vw}
+  body.touch #stewards{max-width:44vw}
+}
+@media (max-height:500px) and (max-width:760px){
+  body.touch #h-radio{max-width:34vw}
+}
