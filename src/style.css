@@ -494,3 +494,4 @@ body.touch #snd{display:none!important}
 @media (max-height:500px) and (max-width:760px){
   body.touch #h-radio{max-width:34vw}
 }
+@media (max-height:500px){ body.touch #vsc{transform:translateX(-50%) scale(.6);white-space:nowrap} }
