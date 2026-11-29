@@ -295,12 +295,44 @@ function renderControls() {
 
 const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const IS_PHONE = IS_TOUCH && Math.min(screen.width, screen.height) < 820;
-function goFullscreen() {
+// pantalla completa: en Android y iPad usa la API del navegador; en el iPhone Safari no la permite para páginas,
+// así que la única forma es abrirlo como app desde la pantalla de inicio (eso ya lo abre sin barras)
+const IS_STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
+const IS_IOS = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !document.documentElement.requestFullscreen);
+const FS_API = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFullscreen(fromButton) {
+  if (IS_STANDALONE) return;
+  if (/iPhone|iPod/.test(navigator.userAgent)) { if (fromButton) showFullscreenHelp(); return; } // el iPhone no tiene pantalla completa para páginas
   try {
     const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (rq && !document.fullscreenElement) { const pr = rq.call(el); if (pr && pr.then) pr.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { }); }
+    if (rq && !isFullscreen()) {
+      const pr = rq.call(el);
+      if (pr && pr.then) pr.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { if (fromButton) showFullscreenHelp(); });
+      return;
+    }
+    if (rq && isFullscreen() && fromButton) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
   } catch (e) { }
+  if (fromButton) showFullscreenHelp();
 }
+function showFullscreenHelp() {
+  const m = $('#modal'); m.classList.remove('hidden');
+  m.innerHTML = `<div class="panel"><h2>⛶ Pantalla completa</h2>
+    <p>${IS_IOS ? 'El iPhone no deja que una página web se ponga en pantalla completa desde Safari.' : 'Este navegador no deja poner la página en pantalla completa.'} La forma de jugar sin las barras del navegador es abrirlo <b>como app</b>:</p>
+    <ol style="line-height:1.6;padding-left:20px">
+      <li>Tocá el botón <b>Compartir</b> ${IS_IOS ? '(el cuadrado con la flecha hacia arriba)' : 'o el menú ⋮ del navegador'}.</li>
+      <li>Elegí <b>${IS_IOS ? 'Agregar a pantalla de inicio' : 'Agregar a la pantalla principal / Instalar app'}</b> y confirmá.</li>
+      <li>Abrí el juego desde el ícono nuevo: se abre ocupando toda la pantalla.</li>
+    </ol>
+    <div class="actions"><button class="cta" id="fs-ok">Entendido</button></div></div>`;
+  $('#fs-ok').onclick = () => { m.classList.add('hidden'); m.innerHTML = ''; AUDIO.click(); };
+}
+function updateFsButton() {
+  const b = $('#fs-btn'); if (!b) return;
+  b.classList.toggle('hidden', !IS_TOUCH || IS_STANDALONE);
+  b.textContent = FS_API && isFullscreen() ? '⛶ Salir de pantalla completa' : (FS_API && !IS_IOS ? '⛶ Pantalla completa' : '⛶ Pantalla completa (cómo jugar sin barras)');
+}
+document.addEventListener('fullscreenchange', updateFsButton); document.addEventListener('webkitfullscreenchange', updateFsButton);
 function applyTouchMode() {
   const m = SET.touchSteer;
   $('#t-btns').classList.toggle('hidden', m !== 'buttons');
@@ -320,8 +352,10 @@ addEventListener('deviceorientation', e => {
   INPUT.touch.analog = clamp(v / k, -1, 1);
 });
 function setupTouch() {
-  if (IS_TOUCH) { document.body.classList.add('touch'); $('#touch').classList.remove('hidden'); $('#fs-btn').classList.remove('hidden'); }
-  $('#fs-btn').onclick = () => goFullscreen();
+  if (IS_TOUCH) { document.body.classList.add('touch'); $('#touch').classList.remove('hidden'); }
+  if (IS_STANDALONE) document.body.classList.add('standalone');
+  updateFsButton();
+  $('#fs-btn').onclick = () => { AUDIO.click(); goFullscreen(true); };
   const bind = (id, key) => {
     const el = $(id);
     const on = e => { e.preventDefault(); INPUT.touch[key] = true; AUDIO.init(); el.classList.add('down'); }, off = e => { e.preventDefault(); INPUT.touch[key] = false; el.classList.remove('down'); };

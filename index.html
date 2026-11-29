@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>F1 – Gran Premio 3D · Edición Definitiva</title>
+<!-- al agregarlo a la pantalla de inicio se abre como app, a pantalla completa (sin las barras de Safari) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GP 3D">
+<meta name="theme-color" content="#07080c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700;1,900&display=swap" rel="stylesheet">
 <style>
@@ -449,6 +457,50 @@ body.touch #comm.on{transform:translateX(-50%)}
   body.touch #t-slide .hint{padding:14px 18px;font-size:11px;left:12px;bottom:12px}
 }
 @media (max-height:500px){ #snd{top:auto!important;bottom:84px!important;font-size:12px!important;padding:5px 12px!important} }
+/* v1.2: escaneo de celulares — arreglos de superposiciones */
+/* el aviso de sonido no hace falta en pantallas táctiles: el primer toque ya activa el audio (y tapaba botones) */
+body.touch #snd{display:none!important}
+/* la pregunta de estrategia repite el texto de la radio: mientras está abierta, la radio se oculta */
+#prompt:not(.hidden) ~ #h-radio{display:none!important}
+/* celulares angostos (≤760 px de ancho) en horizontal: la fila de botones no choca con el tiempo ni con el minimapa */
+@media (max-height:500px) and (max-width:760px){
+  body.touch #h-top{transform:scale(.5)}
+  body.touch #penalty-tag{top:44px}
+  body.touch #tower{top:58px;transform:scale(.5)}
+  body.touch #touch .ttop{left:184px;transform:none;gap:3px}
+  body.touch #touch .ttop button,body.touch #t-pause{width:36px;height:30px;font-size:10px}
+  body.touch #minimap{width:76px;height:76px}
+  body.touch #h-radio,body.touch #vsc,body.touch #ticker,body.touch #prompt{left:calc(184px + 135px)}
+}
+/* pantallas muy bajas (≤320 px de alto): pedales y avisos más chicos para que no se toquen */
+@media (max-height:320px){
+  body.touch #touch .tr #t-brake{width:70px;height:70px;font-size:12px}
+  body.touch #touch .tr #t-gas{width:78px;height:92px;font-size:12px}
+  body.touch #flag-hud{top:88px;transform:scale(.52)}
+  body.touch #stewards{top:106px;transform:scale(.52)}
+  body.touch #tvg{top:132px;transform:scale(.5)}
+  body.touch #dash{transform:translateX(-50%) scale(.45)}
+  body.touch #t-slide .hint{padding:10px 14px;font-size:10px}
+}
+/* menú en pantallas muy bajas: botón de pantalla completa en la grilla y todo más compacto */
+@media (max-height:330px) and (min-aspect-ratio:4/3){
+  #s-menu .mainnav button{padding:5px 8px;font-size:13px}
+  #s-menu .mainnav button.big{padding:5px 10px;font-size:15px}
+  #s-menu #fs-btn{grid-column:1/-1}
+  #s-menu .mainnav{gap:4px}
+}
+/* v1.2: separaciones finas que encontró el escaneo */
+@media (max-height:500px){
+  body.touch #penalty-tag{top:56px}
+  body.touch #tower{top:74px}
+  /* si hay Safety Car / VSC, la radio y la pregunta de estrategia bajan debajo del cartel */
+  body.touch #vsc:not(.hidden) ~ #prompt,body.touch #vsc:not(.hidden) ~ #h-radio{top:76px}
+  body.touch #ticker{top:auto;bottom:122px}
+}
+@media (max-height:500px) and (max-width:760px){
+  body.touch #penalty-tag{top:48px}
+  body.touch #tower{top:64px}
+}
 
 </style>
 </head>
@@ -6013,12 +6065,44 @@ function renderControls() {
 
 const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const IS_PHONE = IS_TOUCH && Math.min(screen.width, screen.height) < 820;
-function goFullscreen() {
+// pantalla completa: en Android y iPad usa la API del navegador; en el iPhone Safari no la permite para páginas,
+// así que la única forma es abrirlo como app desde la pantalla de inicio (eso ya lo abre sin barras)
+const IS_STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
+const IS_IOS = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !document.documentElement.requestFullscreen);
+const FS_API = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFullscreen(fromButton) {
+  if (IS_STANDALONE) return;
+  if (/iPhone|iPod/.test(navigator.userAgent)) { if (fromButton) showFullscreenHelp(); return; } // el iPhone no tiene pantalla completa para páginas
   try {
     const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (rq && !document.fullscreenElement) { const pr = rq.call(el); if (pr && pr.then) pr.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { }); }
+    if (rq && !isFullscreen()) {
+      const pr = rq.call(el);
+      if (pr && pr.then) pr.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { if (fromButton) showFullscreenHelp(); });
+      return;
+    }
+    if (rq && isFullscreen() && fromButton) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
   } catch (e) { }
+  if (fromButton) showFullscreenHelp();
 }
+function showFullscreenHelp() {
+  const m = $('#modal'); m.classList.remove('hidden');
+  m.innerHTML = `<div class="panel"><h2>⛶ Pantalla completa</h2>
+    <p>${IS_IOS ? 'El iPhone no deja que una página web se ponga en pantalla completa desde Safari.' : 'Este navegador no deja poner la página en pantalla completa.'} La forma de jugar sin las barras del navegador es abrirlo <b>como app</b>:</p>
+    <ol style="line-height:1.6;padding-left:20px">
+      <li>Tocá el botón <b>Compartir</b> ${IS_IOS ? '(el cuadrado con la flecha hacia arriba)' : 'o el menú ⋮ del navegador'}.</li>
+      <li>Elegí <b>${IS_IOS ? 'Agregar a pantalla de inicio' : 'Agregar a la pantalla principal / Instalar app'}</b> y confirmá.</li>
+      <li>Abrí el juego desde el ícono nuevo: se abre ocupando toda la pantalla.</li>
+    </ol>
+    <div class="actions"><button class="cta" id="fs-ok">Entendido</button></div></div>`;
+  $('#fs-ok').onclick = () => { m.classList.add('hidden'); m.innerHTML = ''; AUDIO.click(); };
+}
+function updateFsButton() {
+  const b = $('#fs-btn'); if (!b) return;
+  b.classList.toggle('hidden', !IS_TOUCH || IS_STANDALONE);
+  b.textContent = FS_API && isFullscreen() ? '⛶ Salir de pantalla completa' : (FS_API && !IS_IOS ? '⛶ Pantalla completa' : '⛶ Pantalla completa (cómo jugar sin barras)');
+}
+document.addEventListener('fullscreenchange', updateFsButton); document.addEventListener('webkitfullscreenchange', updateFsButton);
 function applyTouchMode() {
   const m = SET.touchSteer;
   $('#t-btns').classList.toggle('hidden', m !== 'buttons');
@@ -6038,8 +6122,10 @@ addEventListener('deviceorientation', e => {
   INPUT.touch.analog = clamp(v / k, -1, 1);
 });
 function setupTouch() {
-  if (IS_TOUCH) { document.body.classList.add('touch'); $('#touch').classList.remove('hidden'); $('#fs-btn').classList.remove('hidden'); }
-  $('#fs-btn').onclick = () => goFullscreen();
+  if (IS_TOUCH) { document.body.classList.add('touch'); $('#touch').classList.remove('hidden'); }
+  if (IS_STANDALONE) document.body.classList.add('standalone');
+  updateFsButton();
+  $('#fs-btn').onclick = () => { AUDIO.click(); goFullscreen(true); };
   const bind = (id, key) => {
     const el = $(id);
     const on = e => { e.preventDefault(); INPUT.touch[key] = true; AUDIO.init(); el.classList.add('down'); }, off = e => { e.preventDefault(); INPUT.touch[key] = false; el.classList.remove('down'); };
