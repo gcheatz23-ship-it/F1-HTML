@@ -28,9 +28,23 @@ Funciona en computadora y en celular (en iPhone, abrilo desde Safari; se puede a
 | ERS overtake | Shift |
 | Pedir box | P |
 | Cambiar cámara | C |
+| Modo de motor | F |
+| Modo de ERS | G |
+| Modo foto | H |
+| Repetición instantánea | X |
 | Pausa | Esc |
 
 Todos los controles se pueden cambiar en el menú **Controles**.
+
+## Código
+
+El juego está separado en módulos dentro de `src/` (simulación, gráficos, ambiente, sonido, interfaz). Para armar `index.html` después de un cambio:
+
+```
+python3 build.py
+```
+
+Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 
 ## Créditos
 
