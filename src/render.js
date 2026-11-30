@@ -71,11 +71,18 @@ function setQuality(q) {
   if (!QUALITY[q]) q = 'high';
   const Q = QUALITY[q]; GFX.quality = q; GFX.Q = Q; GFX.fxMul = Q.fx;
   const r = GFX.renderer; if (!r) return;
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
-  // en Ultra se renderiza a más resolución que la pantalla (supersampling) para bordes limpios
-  r.setPixelRatio(q === 'low' ? (dpr >= 2 ? 0.8 : 0.6) : q === 'mid' ? Math.min(dpr, 1) : q === 'high' ? Math.min(dpr, 1.5) : Math.min(dpr * 1.5, 2));
+  const dpr = Math.max(1, window.devicePixelRatio || 1), phone = GFX.mobile = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  // en Ultra se renderiza a más resolución que la pantalla (supersampling) para bordes limpios; en celulares hay un techo más bajo
+  GFX.basePR = phone ? ({ low: dpr >= 2 ? 0.75 : 0.6, mid: Math.min(dpr, 1), high: Math.min(dpr, 1.35), ultra: Math.min(dpr, 1.75) })[q]
+    : (q === 'low' ? (dpr >= 2 ? 0.8 : 0.6) : q === 'mid' ? Math.min(dpr, 1) : q === 'high' ? Math.min(dpr, 1.5) : Math.min(dpr * 1.5, 2));
+  GFX.dynScale = GFX.dynScale || 1;
+  r.setPixelRatio(GFX.basePR * GFX.dynScale);
+  // sombras: en celulares el mapa de sombras más chico (4096 en un celular es carísimo)
+  const shadowSize = phone ? Math.min(Q.shadow, q === 'ultra' ? 2048 : 1024) : Q.shadow;
   r.shadowMap.enabled = Q.shadow > 0; r.toneMappingExposure = Q.exposure;
-  if (GFX.sun) { GFX.sun.castShadow = Q.shadow > 0; if (Q.shadow && GFX.sun.shadow.mapSize.x !== Q.shadow) { GFX.sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (GFX.sun.shadow.map) { GFX.sun.shadow.map.dispose(); GFX.sun.shadow.map = null; } } }
+  r.shadowMap.type = phone && q !== 'ultra' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // sombras suaves solo donde sobra potencia
+  GFX.shadowSize = shadowSize;
+  if (GFX.sun) { GFX.sun.castShadow = Q.shadow > 0; if (shadowSize && GFX.sun.shadow.mapSize.x !== shadowSize) { GFX.sun.shadow.mapSize.set(shadowSize, shadowSize); if (GFX.sun.shadow.map) { GFX.sun.shadow.map.dispose(); GFX.sun.shadow.map = null; } } }
   if (typeof onResize === 'function') try { onResize(); } catch (e) { }
 }
 const qv = k => (GFX.Q || QUALITY.high)[k];
@@ -180,7 +187,7 @@ function buildCarGeometries() {
   CAR_GEO.fwL = fwHalf(1); CAR_GEO.fwR = fwHalf(-1);
   CAR_GEO.rwing = mergeGeos([B(0, 0, 0, 1.02, 0.05, 0.34, -0.12, 0, 0), B(0.52, -0.06, 0, 0.035, 0.52, 0.62), B(-0.52, -0.06, 0, 0.035, 0.52, 0.62)]);
   CAR_GEO.flap = mergeGeos([B(0, 0, 0, 1.0, 0.035, 0.2)]);
-  CAR_GEO.helmet = new THREE.SphereGeometry(0.16, 20, 14); CAR_GEO.helmet.scale(1, 1, 1.12);
+  CAR_GEO.helmet = new THREE.SphereGeometry(0.16, 14, 10); CAR_GEO.helmet.scale(1, 1, 1.12);
   // neumático redondeado (perfil girado) + llanta + franja del compuesto
   const tyre = (r, w) => { const pts = []; for (let k = 0; k <= 12; k++) { const a = -Math.PI / 2 + k / 12 * Math.PI; pts.push(new THREE.Vector2(r - 0.07 + Math.cos(a) * 0.07, Math.sin(a) * w / 2)); } pts.unshift(new THREE.Vector2(r * 0.62, -w / 2)); pts.push(new THREE.Vector2(r * 0.62, w / 2)); const g = new THREE.LatheGeometry(pts, 28); g.rotateZ(Math.PI / 2); return g; };
   CAR_GEO.wheelF = tyre(0.36, 0.32); CAR_GEO.wheelR = tyre(0.37, 0.40);
@@ -188,6 +195,9 @@ function buildCarGeometries() {
   CAR_GEO.hub = new THREE.CylinderGeometry(0.23, 0.23, 0.02, 20); CAR_GEO.hub.rotateZ(Math.PI / 2);
   CAR_GEO.disc = new THREE.CylinderGeometry(0.18, 0.18, 0.05, 16); CAR_GEO.disc.rotateZ(Math.PI / 2);
   CAR_GEO.light = mergeGeos([B(0, 0.42, -2.5, 0.12, 0.08, 0.04)]);
+  // ruedas simples para los autos lejanos
+  CAR_GEO.wheelFLo = new THREE.CylinderGeometry(0.36, 0.36, 0.32, 12, 1); CAR_GEO.wheelFLo.rotateZ(Math.PI / 2);
+  CAR_GEO.wheelRLo = new THREE.CylinderGeometry(0.37, 0.37, 0.40, 12, 1); CAR_GEO.wheelRLo.rotateZ(Math.PI / 2);
   CAR_GEO.numPlane = new THREE.PlaneGeometry(0.34, 0.34);
 }
 function liveryTexture(team, driver) {
@@ -248,15 +258,18 @@ function tyreTex(comp) {
   });
 }
 function carMaterials(team, driver) {
-  const key = team.id + ':' + driver.num + (driver.livery ? JSON.stringify(driver.livery) : '') + (driver.helmet ? JSON.stringify(driver.helmet) : '');
+  // en celulares (salvo Ultra) la pintura sin barniz (clearcoat): se ve casi igual y es bastante más liviana de dibujar
+  const lite = !!(GFX.mobile && GFX.quality !== 'ultra');
+  const key = team.id + ':' + driver.num + (lite ? ':lite' : '') + (driver.livery ? JSON.stringify(driver.livery) : '') + (driver.helmet ? JSON.stringify(driver.helmet) : '');
   if (MAT[key]) return MAT[key];
   const std = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const PhysMat = o => { if (!lite) return new THREE.MeshPhysicalMaterial(o); const p = Object.assign({}, o); delete p.clearcoat; delete p.clearcoatRoughness; p.roughness = Math.max(0.22, p.roughness - 0.05); return new THREE.MeshStandardMaterial(p); };
   const liv = liveryTexture(team, driver);
   const mats = {
-    main: new THREE.MeshPhysicalMaterial({ map: liv, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }),
-    second: new THREE.MeshPhysicalMaterial({ color: team.c2, roughness: 0.35, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.1 }),
+    main: PhysMat({ map: liv, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    second: PhysMat({ color: team.c2, roughness: 0.35, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.1 }),
     carbon: std('#16171a', 0.38, 0.45), disc: new THREE.MeshStandardMaterial({ color: '#333', emissive: '#ff4a00', emissiveIntensity: 0, roughness: 0.6, metalness: 0.7 }),
-    helmet: new THREE.MeshPhysicalMaterial({ map: helmetTexture(team, driver.helmet), roughness: 0.2, metalness: 0.1, clearcoat: 1 }),
+    helmet: PhysMat({ map: helmetTexture(team, driver.helmet), roughness: 0.2, metalness: 0.1, clearcoat: 1 }),
     tyre: new THREE.MeshStandardMaterial({ color: '#ffffff', map: tyreTex('M'), roughness: 0.88, metalness: 0 }), rim: std('#2a2c30', 0.35, 0.9), hub: std('#121315', 0.5, 0.6),
     light: new THREE.MeshBasicMaterial({ color: '#330000' }),
   };
@@ -288,7 +301,7 @@ function makeCarMesh(team, driver) {
     const hub = new THREE.Mesh(CAR_GEO.hub, M.hub); hub.position.x = half * 0.8; w.add(hub);
     const rim2 = new THREE.Mesh(CAR_GEO.rim, M.rim); rim2.scale.setScalar(0.85); rim2.position.x = half * 0.85; w.add(rim2);
     const disc = new THREE.Mesh(CAR_GEO.disc, M.disc); disc.position.x = -0.05 * Math.sign(x); holder.add(disc);
-    wheels.push({ holder, w, front: f });
+    wheels.push({ holder, w, front: f, disc });
   }
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 6.0), new THREE.MeshBasicMaterial({ map: TEX.blob, transparent: true, depthWrite: false }));
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03; g.add(blob);
@@ -296,7 +309,14 @@ function makeCarMesh(team, driver) {
   if (era === '60s') { fwL.visible = fwR.visible = rwing.visible = flap.visible = false; podP.visible = podN.visible = false; fwL.userData.hide = fwR.userData.hide = rwing.userData.hide = flap.userData.hide = true; body.children[0].scale.set(0.85, 1.05, 1.06); for (const w of wheels) w.w.scale.set(0.8, 1.06, 1.06); }
   if (era === '80s') { rwing.scale.set(1.15, 1.6, 1.3); rwing.position.y = 1.12; flap.position.y = 1.2; podP.scale.set(1.1, 1, 1); podN.scale.set(1.1, 1, 1); }
   if (era === '90s') { fwL.position.y = 0.06; fwR.position.y = 0.06; }
-  g.userData = { body, wheels, flap, light, helmet, visor, tyreBand, M, fwL, fwR, rwing, podL: podP, podR: podN, era, hopY: 0, hopV: 0, hopRoll: 0, hopRollV: 0, hopPitch: 0, hopPitchV: 0 };
+  // v1.5: de lejos el auto usa ruedas simples, sin casco ni detalles, y no proyecta sombra (33 → 14 piezas)
+  // y bien de lejos, todo el auto es una sola pieza con los colores del equipo (1 llamada de dibujo en vez de 17)
+  const lod = { far: false, hi: [], lo: [], sh: [], body, one: null };
+  for (const W of wheels) { const lo = new THREE.Mesh(W.front ? CAR_GEO.wheelFLo : CAR_GEO.wheelRLo, M.tyre); lo.visible = false; W.holder.add(lo); lod.lo.push(lo); lod.hi.push(W.w, W.disc); }
+  lod.hi.push(light);
+  g.traverse(o => { if (o.isMesh && o.castShadow) lod.sh.push(o); });
+  try { lod.one = carFarMesh(g, body, wheels, team, driver, [helmet, visor, light]); g.add(lod.one); } catch (e) { lod.one = null; }
+  g.userData = { body, wheels, flap, light, helmet, visor, tyreBand, M, fwL, fwR, rwing, podL: podP, podR: podN, era, hopY: 0, hopV: 0, hopRoll: 0, hopRollV: 0, hopPitch: 0, hopPitchV: 0, lod };
   return g;
 }
 
@@ -324,7 +344,7 @@ function buildWorld(T, env) {
   scene.fog = new THREE.Fog(new THREE.Color(hor), (env.rain > 0.5 ? 150 : 350) * qv('fog'), (env.rain > 0.5 ? 900 : 2600) * qv('fog'));
   const hemi = new THREE.HemisphereLight(tod === 'night' ? '#4a5a88' : '#dfefff', tod === 'night' ? '#1a1a1a' : '#4a5a3a', tod === 'night' ? 0.35 : env.rain > 0.2 ? 0.45 : 0.3); W.add(hemi); GFX.hemi = hemi;
   const sun = new THREE.DirectionalLight(tod === 'sunset' ? '#ffc08a' : tod === 'night' ? '#c8d4ff' : '#fff6e5', tod === 'night' ? 0.55 : env.rain > 0.2 ? 0.45 : env.cloudy ? 0.7 : 1.25);
-  sun.castShadow = qv('shadow') > 0; sun.shadow.mapSize.set(qv('shadow') || 512, qv('shadow') || 512);
+  sun.castShadow = qv('shadow') > 0; sun.shadow.mapSize.set(GFX.shadowSize || qv('shadow') || 512, GFX.shadowSize || qv('shadow') || 512);
   const ex = qv('extent'), sc = sun.shadow.camera; sc.left = -ex; sc.right = ex; sc.top = ex; sc.bottom = -ex; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0006;
   W.add(sun); W.add(sun.target); GFX.sun = sun;
   let nightAmb = null, nightFl = null, nightLampM = null;
@@ -678,6 +698,7 @@ function buildWorld(T, env) {
   }
   buildPuddles(W, T); buildWindsocks(W, T);
   if (typeof buildAmbient === 'function') buildAmbient(W, T, env);
+  try { mergeStatic(W); } catch (e) { console.warn('mergeStatic', e); }
   return W;
 }
 function terrainHeightApprox(geo, x, z, x0, z0, x1, z1, res) {
@@ -920,6 +941,106 @@ function roadPitch(T, c) {
   return { y, pitch: -Math.atan2(yF - yR, 3.4) };
 }
 
+/* ---------- v1.5: resolución dinámica: si el celular no llega, baja la resolución de a poco y la vuelve a subir cuando sobra ---------- */
+const DYN = { ema: 1 / 60, t: 0, good: 0 };
+function dynResTick(rawDt, active) {
+  const r = GFX.renderer; if (!r || !GFX.basePR) return;
+  if (!active || rawDt > 0.25 || (typeof SET !== 'undefined' && SET.dynRes === false)) { DYN.t = 0; DYN.good = 0; if (typeof SET !== 'undefined' && SET.dynRes === false && GFX.dynScale !== 1) { GFX.dynScale = 1; r.setPixelRatio(GFX.basePR); onResize(); } return; }
+  DYN.ema += (rawDt - DYN.ema) * 0.05; DYN.t += rawDt;
+  if (DYN.t < 2) return;
+  if (DYN.ema > 1 / 45 && GFX.dynScale > 0.55) { GFX.dynScale = Math.max(0.55, GFX.dynScale * 0.85); DYN.t = 0; DYN.good = 0; r.setPixelRatio(GFX.basePR * GFX.dynScale); onResize(); }
+  else if (DYN.ema < 1 / 55 && GFX.dynScale < 1) { DYN.good += rawDt; if (DYN.good > 5) { GFX.dynScale = Math.min(1, GFX.dynScale * 1.1); DYN.t = 0; DYN.good = 0; r.setPixelRatio(GFX.basePR * GFX.dynScale); onResize(); } }
+  else DYN.good = 0;
+}
+/* ---------- v1.5: precarga: compilar los efectos y subir las texturas antes de largar (evita los tirones de la primera vuelta) ---------- */
+function gfxWarmup() {
+  const r = GFX.renderer; if (!r || !GFX.scene) return;
+  try {
+    r.compile(GFX.scene, GFX.camera);
+    const seen = new Set();
+    GFX.scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'envMap']) { const t = m[k]; if (t && t.isTexture && !t.isCubeTexture && !seen.has(t) && t.image) { seen.add(t); try { r.initTexture(t); } catch (e) { } } } });
+    r.render(GFX.scene, GFX.camera);
+  } catch (e) { }
+}
+/* ---------- v1.5: auto de una sola pieza para ver de lejos ---------- */
+function carFarMesh(g, body, wheels, team, driver, skip) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), parts = [], cols = [];
+  const lv = driver && driver.livery && driver.livery.on ? driver.livery : null, c1 = new THREE.Color(lv ? lv.c1 : team.c1).convertSRGBToLinear();
+  const wheelHi = new Set(); for (const W of wheels) { W.w.traverse(o => wheelHi.add(o)); wheelHi.add(W.disc); }
+  body.traverse(o => {
+    if (!o.isMesh || skip.includes(o) || wheelHi.has(o) || !o.geometry.attributes.normal) return;
+    for (let q = o; q && q !== body; q = q.parent) if (!q.visible && !lowWheel(q)) return;
+    const m = o.material; parts.push({ geo: o.geometry, m: new THREE.Matrix4().copy(inv).multiply(o.matrixWorld) });
+    cols.push(m.map ? c1 : (m.color ? m.color.clone() : new THREE.Color('#222')));
+  });
+  function lowWheel(q) { return q.isMesh && (q.geometry === CAR_GEO.wheelFLo || q.geometry === CAR_GEO.wheelRLo); }
+  const geo = mergeGeos(parts), n = geo.attributes.position.count, col = new Float32Array(n * 3);
+  let o = 0; parts.forEach((p, k) => { const cnt = (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count), c = cols[k]; for (let i = 0; i < cnt; i++, o++) { col[o * 3] = c.r; col[o * 3 + 1] = c.g; col[o * 3 + 2] = c.b; } });
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, CAR_FAR_MAT || (CAR_FAR_MAT = new THREE.MeshLambertMaterial({ vertexColors: true })));
+  mesh.visible = false; mesh.userData.far = true; return mesh;
+}
+let CAR_FAR_MAT = null;
+/* ---------- v1.5: nivel de detalle de los autos según la distancia a la cámara ---------- */
+function carLOD(m, u) {
+  const L = u.lod; if (!L || !GFX.camera) return;
+  const cp = GFX.camera.position, dx = m.position.x - cp.x, dz = m.position.z - cp.z, d2 = dx * dx + dz * dz;
+  const nearD = GFX.mobile ? 30 : 45, farD = GFX.mobile ? 38 : 58; // en una pantalla chica el detalle se pierde antes
+  const far = L.far ? d2 > nearD * nearD : d2 > farD * farD;
+  if (far !== L.far) {
+    L.far = far; for (const o of L.hi) o.visible = !far; for (const o of L.lo) o.visible = far; for (const o of L.sh) o.castShadow = !far;
+    // de lejos, si el auto está entero, se dibuja la pieza única
+    if (L.one) { const useOne = far && !L.broken; L.one.visible = useOne; L.body.visible = !useOne; }
+  }
+  if (L.one && far) { const broken = !!(u.fwL.visible === false || u.fwR.visible === false || u.wheels.some(W => !W.holder.visible)); if (broken !== !!L.broken) { L.broken = broken; L.one.visible = !broken; L.body.visible = broken; } }
+  if (far) { u.helmet.visible = false; u.visor.visible = false; }
+}
+/* ---------- v1.5: unir los objetos fijos que comparten material (cientos de llamadas de dibujo → unas pocas) ---------- */
+function mergeStatic(W) {
+  const prot = new Set(), protMat = new Set(), skip = new Set([W, GFX.scene, GFX.world]);
+  const addObj = o => { if (!o || skip.has(o)) return; o.traverse(x => prot.add(x)); };
+  const scan = (v, d) => {
+    if (!v || d > 4 || typeof v !== 'object') return;
+    if (v.isObject3D) return addObj(v);
+    if (v.isMaterial) { protMat.add(v); return; }
+    if (v.isTexture || v.isBufferGeometry || ArrayBuffer.isView(v) || v instanceof THREE.Color || v instanceof THREE.Vector3) return;
+    if ((typeof Node !== 'undefined' && v instanceof Node) || v === window || (typeof CanvasRenderingContext2D !== 'undefined' && v instanceof CanvasRenderingContext2D) || (typeof AudioNode !== 'undefined' && v instanceof AudioNode)) return; // elementos de la página: no tienen objetos 3D
+    if (Array.isArray(v)) { for (const x of v) scan(x, d + 1); return; }
+    if (v instanceof Map || v instanceof Set) { v.forEach(x => scan(x, d + 1)); return; }
+    for (const k in v) scan(v[k], d + 1);
+  };
+  const G = { AMB: typeof AMB !== 'undefined' ? AMB : null, LIFE: typeof LIFE !== 'undefined' ? LIFE : null, GAR: typeof GAR !== 'undefined' ? GAR : null, MFLAG: typeof MFLAG !== 'undefined' ? MFLAG : null, LENS: typeof LENS !== 'undefined' ? LENS : null, SKID, MIRROR };
+  for (const k in G) try { scan(G[k], 0); } catch (e) { }
+  for (const k in GFX) if (!['scene', 'world', 'camera', 'renderer', 'cars'].includes(k)) try { scan(GFX[k], 0); } catch (e) { }
+  W.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(W.matrixWorld).invert(), groups = new Map(), tmp = new THREE.Matrix4();
+  W.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || prot.has(o) || !o.visible || !o.frustumCulled || o.renderOrder) return;
+    for (let q = o; q && q !== W; q = q.parent) if (q.userData.dyn || !q.visible) return;
+    const mat = o.material, g = o.geometry;
+    if (!mat || Array.isArray(mat) || mat.transparent || !g || !g.attributes.position || !g.attributes.normal || g.attributes.color || g.morphAttributes.position) return;
+    if (protMat.has(mat) || mat.userData.dyn || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+    const p = o.getWorldPosition(new THREE.Vector3());
+    const key = matSig(mat) + '|' + o.castShadow + '|' + o.receiveShadow + '|' + Math.floor(p.x / 350) + ',' + Math.floor(p.z / 350);
+    let L = groups.get(key); if (!L) groups.set(key, L = []); L.push(o);
+  });
+  let merged = 0, made = 0;
+  for (const list of groups.values()) {
+    if (list.length < 3) continue;
+    const parts = list.map(o => ({ geo: o.geometry, m: tmp.copy(inv).multiply(o.matrixWorld).clone() }));
+    const geo = mergeGeos(parts); geo.computeBoundingSphere();
+    const a = list[0], mm = new THREE.Mesh(geo, a.material); mm.castShadow = a.castShadow; mm.receiveShadow = a.receiveShadow; mm.matrixAutoUpdate = false; mm.updateMatrix();
+    for (const o of list) o.parent && o.parent.remove(o);
+    W.add(mm); merged += list.length; made++;
+  }
+  GFX.mergeInfo = { merged, made };
+}
+// "firma" de un material: dos materiales con la misma firma se ven igual y se pueden dibujar juntos
+function matSig(m) {
+  const c = x => x && x.isColor ? x.getHexString() : '', t = x => x ? x.uuid : '';
+  return [m.type, c(m.color), c(m.emissive), m.emissiveIntensity, t(m.map), t(m.emissiveMap), t(m.alphaMap), t(m.normalMap), m.roughness, m.metalness, m.side, m.vertexColors, m.flatShading, m.alphaTest, m.fog, m.depthWrite, m.depthTest, m.toneMapped, m.wireframe, m.opacity, m.clearcoat, m.envMapIntensity].join('~');
+}
 /* ---------- sincronizar autos ---------- */
 function syncCars(race, dt, camMode, playerCar) {
   for (const c of race.cars) {
@@ -972,6 +1093,7 @@ function syncCars(race, dt, camMode, playerCar) {
     u.light.material.color.set(rainLight && (performance.now() % 500 < 250) ? '#ff2020' : (c.ers > 0.05 && c.brake > 0.3 ? '#ff4040' : '#330000'));
     // el casco del jugador se oculta en cámara cockpit
     u.helmet.visible = u.visor.visible = !(c === playerCar && (camMode === 'cockpit' || camMode === 'helmet'));
+    carLOD(m, u);
     c.brakeHeat = clamp((c.brakeHeat || 0) + (c.brake > 0.3 && c.speed > 20 ? dt * c.brake * c.speed * 0.03 : -dt * 0.6), 0, 1.5);
     u.M.disc.emissiveIntensity = clamp(c.brakeHeat - 0.4, 0, 1) * 2.5;
     if (u.swHolder) { u.swHolder.visible = c === playerCar && (camMode === 'cockpit' || camMode === 'helmet'); if (u.swHolder.visible) updateSteeringWheel(c, m); }

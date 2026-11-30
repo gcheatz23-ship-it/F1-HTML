@@ -240,6 +240,8 @@ function faceTexture() {
   return TEX.face;
 }
 const HUMAN = {};
+// segmentos de las cabezas del público: de lejos no se nota y son miles (eran 1,1 millones de triángulos)
+function headSegs() { return { low: [4, 3], mid: [5, 3], high: [6, 4], ultra: [8, 5] }[GFX.quality] || [5, 3]; }
 function humanGeos() {
   if (HUMAN.suit) return HUMAN;
   const B = (x, y, z, sx, sy, sz, rx, ry, rz) => ({ geo: BOX, m: M4(x, y, z, rx, ry, rz, sx, sy, sz) });
@@ -250,7 +252,7 @@ function humanGeos() {
   HUMAN.suitUp = mergeGeos([...legs, ...torso, { geo: limb(0.055, 0.045, 0.62), m: M4(0.36, 1.72, 0, 0, 0, 2.7) }, { geo: limb(0.055, 0.045, 0.62), m: M4(-0.36, 1.72, 0, 0, 0, -2.7) }]);
   HUMAN.torso = mergeGeos([...legs, ...torso]);
   HUMAN.arm = mergeGeos([{ geo: limb(0.055, 0.045, 0.62), m: M4(0, -0.31, 0) }, { geo: new THREE.SphereGeometry(0.05, 6, 4), m: M4(0, -0.64, 0) }]);
-  HUMAN.head = new THREE.SphereGeometry(0.12, 16, 12); HUMAN.head.scale(0.92, 1.08, 1); HUMAN.head.translate(0, 1.66, 0);
+  HUMAN.head = new THREE.SphereGeometry(0.12, 10, 7); HUMAN.head.scale(0.92, 1.08, 1); HUMAN.head.translate(0, 1.66, 0);
   return HUMAN;
 }
 const SKIN = ['#f3d5c0', '#e8bf9f', '#d9a47e', '#c08a62', '#9a6a46', '#6e4a30'];
@@ -311,7 +313,7 @@ function buildStands(W, T, quality, tod, dark, roofMat) {
   LIFE.stands = []; LIFE.crowdPos = [];
   const q = qv('stands');
   const personG = mergeGeos([{ geo: BOX, m: M4(0, 0.38, 0, 0, 0, 0, 0.42, 0.62, 0.3) }]);
-  const headG = new THREE.SphereGeometry(0.13, 10, 8); headG.translate(0, 0.85, 0);
+  const headG = new THREE.SphereGeometry(0.13, ...headSegs()); headG.translate(0, 0.85, 0); // v1.5: cabezas livianas (antes 140 triángulos cada una)
   const seatMat = new THREE.MeshLambertMaterial({ color: '#3a3f4a' });
   const stepMat = new THREE.MeshLambertMaterial({ color: '#8a8f98' });
   const plan = [[-70, -1, 170, 9], [130, -1, 130, 8]];
@@ -737,12 +739,12 @@ function updateLife(dt, race, focus) {
 /* ---------- Espectadores parados junto a las vallas (más vida fuera de la pista) ---------- */
 function buildSpectators(W, T, quality, tod) {
   const urban = !!T.def.urban, N = T.N, rnd = mulberry32(hashStr(T.def.id + 'spect')); LIFE.fanPos = [];
-  const q = qv('crowd');
+  const q = qv('crowd') * (GFX.mobile ? 0.7 : 1); // en celulares un poco menos de gente alrededor de la pista
   const body = mergeGeos([
     { geo: BOX, m: M4(0.09, 0.42, 0, 0, 0, 0, 0.13, 0.84, 0.15) }, { geo: BOX, m: M4(-0.09, 0.42, 0, 0, 0, 0, 0.13, 0.84, 0.15) },
     { geo: BOX, m: M4(0, 1.13, 0, 0, 0, 0, 0.4, 0.6, 0.24) }, { geo: BOX, m: M4(0.25, 1.12, 0, 0, 0, 0.1, 0.1, 0.58, 0.11) }, { geo: BOX, m: M4(-0.25, 1.12, 0, 0, 0, -0.1, 0.1, 0.58, 0.11) },
   ]);
-  const head = new THREE.SphereGeometry(0.12, 10, 8); head.translate(0, 1.6, 0);
+  const head = new THREE.SphereGeometry(0.12, ...headSegs()); head.translate(0, 1.6, 0);
   // zonas con público: en la ciudad casi toda la vuelta, en autódromos sobre todo cerca de las curvas
   const zone = new Float32Array(N);
   const ph = [rnd() * 6, rnd() * 6, rnd() * 6];

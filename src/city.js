@@ -167,7 +167,7 @@ function buildLandmark(W, type, at, night, T) {
       const c = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 6), capM); c.scale.set(1.4, 0.9, 0.9); c.position.set(Math.cos(a) * 77, Math.sin(a) * 77, 0); rot.add(c);
     }
     g.rotation.y = Math.random() * 3;
-    CITY.anim.push(dt => { rot.rotation.z += dt * 0.02; });
+    rot.userData.dyn = true; CITY.anim.push(dt => { rot.rotation.z += dt * 0.02; });
   } else if (type === 'stadium') {
     // estadio ovalado con público
     const g = new THREE.Group(); g.position.set(at.x, y, at.z); W.add(g);
@@ -186,7 +186,7 @@ function buildLandmark(W, type, at, night, T) {
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, glass); m.position.set(at.x + dx, y + hh / 2 + 20, at.z + dz); W.add(m);
     });
-    if (night) { let t = 0; CITY.anim.push(dt => { t += dt; glass.emissive.setHSL(0.04 + 0.03 * Math.sin(t * 2), 1, 0.45); }); }
+    if (night) { let t = 0; glass.userData.dyn = true; CITY.anim.push(dt => { t += dt; glass.emissive.setHSL(0.04 + 0.03 * Math.sin(t * 2), 1, 0.45); }); }
   } else if (type === 'harbour') {
     // puerto: agua y yates
     const R = Math.max(40, at.d - 25);
@@ -200,7 +200,7 @@ function buildLandmark(W, type, at, night, T) {
       const h = new THREE.Mesh(BOX, hull); h.scale.set(L * 0.28, 2.4, L); g.add(h);
       const d1 = new THREE.Mesh(BOX, deck); d1.scale.set(L * 0.22, 2, L * 0.55); d1.position.set(0, 2.2, -L * 0.05); g.add(d1);
       const d2 = new THREE.Mesh(BOX, hull); d2.scale.set(L * 0.18, 1.6, L * 0.32); d2.position.set(0, 3.9, -L * 0.1); g.add(d2);
-      CITY.anim.push(dt => { g.position.y = 0.6 + Math.sin(performance.now() / 1300 + k) * 0.12; });
+      g.userData.dyn = true; CITY.anim.push(dt => { g.position.y = 0.6 + Math.sin(performance.now() / 1300 + k) * 0.12; });
     }
   }
 }
