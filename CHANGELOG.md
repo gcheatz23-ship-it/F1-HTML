@@ -16,6 +16,8 @@ Todas las versiones publicadas del juego. Las más nuevas, arriba.
 - **Servidor local opcional** (carpeta `server/`): un programa que corrés en tu compu para jugar todo dentro de tu Wi-Fi, sin nada de internet. Con él, el código de la sala tiene 4 números.
 - **Resultados para todos**, con un resumen de quién le ganó a quién, y botón para volver a la sala y correr otra.
 - **Pausa online:** la carrera sigue para los demás y tu auto lo maneja la IA mientras estás en pausa. Si alguien se desconecta, su auto abandona.
+- **La pantalla no se apaga durante la carrera online** (si el celular del host se duerme, la carrera se congelaría para todos).
+- **Funciona aunque un celular vaya lento:** la simulación sigue el reloj real, así nadie corre en cámara lenta.
 
 ### Nuevo para jugar
 - **Largada con embrague:** durante el semáforo controlás las vueltas del motor con el acelerador y tenés que dejarlas en la zona verde. Según dónde estén al apagarse las luces, sale una largada perfecta, buena, con el motor ahogado o con las ruedas patinando. Se puede volver a la largada automática en **Ajustes**.

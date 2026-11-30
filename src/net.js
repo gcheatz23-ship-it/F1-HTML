@@ -99,7 +99,7 @@ function netReset(keepStatus) {
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { }
   const st = NET.status;
   Object.assign(NET, { role: null, peer: null, conns: new Map(), host: null, code: null, players: [], inRace: false, ready: new Set(), results: null, ldT: null, race: null, status: keepStatus ? st : '' });
-  APP.online = false;
+  APP.online = false; netWake(false);
 }
 function netLeave() {
   if (NET.role === 'client' && NET.host) { try { NET.host.send({ t: 'bye' }); } catch (e) { } }
@@ -198,7 +198,16 @@ function netSetupRace(race, cfg) {
   }
   NET.sendT = 0; NET.wxT = 0;
   if (cfg.net === 'client' && NET.host) NET.host.send({ t: 'ready' });
+  netWake(true);
 }
+// que la pantalla no se apague durante la carrera online (si el host se duerme, la carrera se congela para todos)
+async function netWake(on) {
+  try {
+    if (on && navigator.wakeLock && !NET.wake) { NET.wake = await navigator.wakeLock.request('screen'); NET.wake.addEventListener('release', () => { NET.wake = null; }); }
+    else if (!on && NET.wake) { await NET.wake.release(); NET.wake = null; }
+  } catch (e) { NET.wake = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && APP.online) netWake(true); });
 
 /* ---------------- envío de estados ---------------- */
 const r2 = v => Math.round(v * 100) / 100;
@@ -320,6 +329,7 @@ function netShowResults(d) {
   try { if (typeof statsOnline === 'function' && my) statsOnline(my, humans); } catch (e) { }
 }
 function netBackToLobby() {
+  netWake(false);
   NET.inRace = false; APP.online = false; APP.race = null; $('#hud').classList.add('hidden');
   try { speechSynthesis.cancel(); } catch (e) { }
   if (!APP.worldIsMenu) { show(null); withLoader('Volviendo a la sala', [['Preparando el escenario…', () => setupMenuScene()]]).then(() => { show('online'); renderOnline(); if (NET.role === 'host') netLobbySync(); }); }
