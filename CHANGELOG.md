@@ -2,6 +2,35 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.5 — Rendimiento: fluido en celulares de gama media
+
+En el iPhone 16 Pro la carrera se trababa en gráficos altos y ultra, sobre todo al principio. Al medirlo, el problema no era el JavaScript (2 a 4 ms por cuadro) sino la cantidad de cosas que se mandaban a dibujar.
+
+### Qué se cambió
+- **Cabezas del público:** cada espectador tenía una esfera de 140 triángulos como cabeza, y hay unos 8.000 entre tribunas y gente al lado de la pista. Solo las cabezas sumaban 1,1 millones de triángulos. Ahora usan entre 24 y 80 según la calidad; de lejos se ven igual.
+- **Autos según la distancia:**
+  - **Cerca:** con todo el detalle, como antes.
+  - **A media distancia:** ruedas simples y sin casco ni detalles chicos.
+  - **De lejos:** cada auto se dibuja como una sola pieza con los colores de su equipo. Pasa de 33 llamadas de dibujo a 2, y de 9.000 triángulos a unos 2.000.
+  - **Daños:** si un auto lejano pierde una rueda o el alerón, vuelve a dibujarse con todas sus piezas para que el daño se vea.
+- **Objetos fijos unidos:** carteles, pilas de neumáticos, vallas, estructuras y boxes que comparten el mismo aspecto se juntan en una sola pieza por zona del circuito. Se unen unos 700 objetos por pista; lo que se mueve (comisarios, grúa, pantallas, la rueda gigante y los barcos) queda aparte.
+- **Precarga:** los efectos gráficos se preparan y las texturas se suben durante la pantalla de carga. Así no aparecen tirones la primera vez que se ve cada cosa, que era lo que hacía que la primera vuelta anduviera peor.
+- **Resolución dinámica:** si el dispositivo baja de unos 45 cuadros por segundo, la resolución baja de a poco, y vuelve a subir cuando sobra potencia. Se puede desactivar en **Ajustes**.
+- **Celulares:**
+  - Resolución máxima y sombras más moderadas (Ultra usa 2048 en vez de 4096) y sombras más simples de calcular.
+  - Pintura de los autos sin barniz (clearcoat), salvo en Ultra.
+  - Un poco menos de gente alrededor de la pista.
+
+### Resultado (largada en Mónaco, celular en horizontal)
+| | Antes | Ahora |
+|---|---|---|
+| Llamadas de dibujo por cuadro | ~1.490 | ~480 |
+| Triángulos en gráficos bajos | 1,37 millones | 0,52 millones |
+| Triángulos en gráficos altos | 1,82 millones | 0,86 millones |
+| Triángulos en ultra | 1,83 millones | 1,10 millones |
+
+En la vuelta 2 quedan entre 230 y 520 llamadas de dibujo.
+
 ## v1.4 — Online con amigos y mucho más
 
 ### 🌐 Online con código de sala

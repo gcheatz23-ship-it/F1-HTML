@@ -466,6 +466,7 @@ function renderSettings() {
     segOpt('Estilo de HUD', [['classic', 'Clásico'], ['wheel', 'Pantalla del volante']], SET.hudStyle || 'classic', v => { SET.hudStyle = v; saveSettings(); }),
     segOpt('Radio con voz', [[true, 'Sí'], [false, 'No']], SET.voice, v => { SET.voice = v; saveSettings(); }),
     segOpt('Comentarista', [['off', 'No'], ['text', 'Texto'], ['voice', 'Texto y voz']], SET.comm || 'text', v => { SET.comm = v; saveSettings(); }),
+    segOpt('Resolución dinámica', [[true, 'Sí (recomendado)'], [false, 'No']], SET.dynRes !== false, v => { SET.dynRes = v; saveSettings(); }),
     segOpt('Calidad gráfica', [['low', 'Baja'], ['mid', 'Media'], ['high', 'Alta'], ['ultra', 'Ultra']], SET.quality, v => { SET.quality = v; saveSettings(); setQuality(v); toast('Calidad ' + { low: 'Baja', mid: 'Media', high: 'Alta', ultra: 'Ultra' }[v] + ' · ' + QDESC[v] + (APP.state === 'menu' ? '' : ' (vegetación y público: al cargar el próximo circuito)')); }),
     segOpt('Línea ideal', [['off', 'No'], ['corners', 'Curvas'], ['full', 'Completa']], SET.line, v => { SET.line = v; saveSettings(); }),
     segOpt('Largada', [[true, 'Con embrague (vos manejás las vueltas)'], [false, 'Automática']], SET.clutch !== false, v => { SET.clutch = v; saveSettings(); }),
@@ -637,7 +638,7 @@ function startSession(cfg) {
   withLoader(td.gp, [
     ['Cargando ' + td.name + '…', () => { getTrack(cfg.track); }],
     [cfg.mode === 'race' ? 'Ubicando los autos en la grilla…' : 'Preparando la sesión…', () => { startSessionNow(cfg); }],
-    ['Calentando neumáticos…', () => { if (GFX.renderer) GFX.renderer.render(GFX.scene, GFX.camera); }],
+    ['Calentando neumáticos…', () => { if (APP.race) { try { syncCars(APP.race, 0, CAM.mode, APP.race.player); } catch (e) { } } gfxWarmup(); }],
   ]);
 }
 function startSessionNow(cfg) {
@@ -2725,6 +2726,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   if (INPUT.capture) pollPadCapture();
   const rawDt = Math.max(0, (now - lastT) / 1000), dt = Math.min(0.05, rawDt); lastT = now;
+  dynResTick(rawDt, !document.hidden && (APP.state === 'race' || APP.state === 'menu' || APP.state === 'podium' || APP.state === 'replay'));
   try { pollPadMenu(dt); } catch (e) { }
   const race = APP.race;
   if ((APP.state === 'race' || APP.state === 'paused' || APP.state === 'results') && race) {
@@ -2924,7 +2926,7 @@ async function boot() {
     ['Iniciando motor gráfico…', () => { initRenderer($('#gl')); applySettings(); setupTouch(); }],
     ['Generando circuitos y trazadas…', () => { }],
     ['Construyendo el escenario: tribunas, público y vegetación…', () => { setupMenuScene(); }],
-    ['Preparando autos y efectos…', () => { GFX.renderer.render(GFX.scene, GFX.camera); }],
+    ['Preparando autos y efectos…', () => { gfxWarmup(); }],
   ]);
   show('menu');
   setTimeout(() => { try { checkChallengeLink(); } catch (e) { } }, 300);
