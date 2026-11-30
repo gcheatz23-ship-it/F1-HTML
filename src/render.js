@@ -327,7 +327,8 @@ function buildWorld(T, env) {
   sun.castShadow = qv('shadow') > 0; sun.shadow.mapSize.set(qv('shadow') || 512, qv('shadow') || 512);
   const ex = qv('extent'), sc = sun.shadow.camera; sc.left = -ex; sc.right = ex; sc.top = ex; sc.bottom = -ex; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0006;
   W.add(sun); W.add(sun.target); GFX.sun = sun;
-  if (tod === 'night') { const amb = new THREE.AmbientLight('#ffffff', 0.35); W.add(amb); }
+  let nightAmb = null, nightFl = null, nightLampM = null;
+  if (tod === 'night') { const amb = new THREE.AmbientLight('#ffffff', 0.35); W.add(amb); nightAmb = amb; }
   // terreno
   const groundCol = new THREE.Color(T.def.urban ? '#8d8f8c' : (T.def.ground || '#4f8f3a'));
   groundCol.convertSRGBToLinear(); if (!T.def.urban) groundCol.multiplyScalar(T.def.desert ? 1.25 : 1.35);
@@ -637,7 +638,7 @@ function buildWorld(T, env) {
   // torres de iluminación (noche)
   GFX.night = tod === 'night';
   if (tod === 'night') {
-    const lampG = new THREE.SphereGeometry(1.4, 8, 6), lampM = new THREE.MeshBasicMaterial({ color: '#fff8e0' });
+    const lampG = new THREE.SphereGeometry(1.4, 8, 6), lampM = new THREE.MeshBasicMaterial({ color: '#fff8e0' }); nightLampM = lampM;
     const poleM = new THREE.MeshStandardMaterial({ color: '#444' });
     const lamps = new THREE.Group(); W.add(lamps);
     for (let i = 0; i < N; i += 45) {
@@ -648,7 +649,7 @@ function buildWorld(T, env) {
     }
     roadMat.color.set(wet > 0.3 ? '#a0a0a6' : '#ffffff');
     // luz cálida general desde arriba simulando reflectores
-    const fl = new THREE.HemisphereLight('#fff2d0', '#222', 0.55); W.add(fl);
+    const fl = new THREE.HemisphereLight('#fff2d0', '#222', 0.55); W.add(fl); nightFl = fl;
   }
   // vida
   buildMarshals(W, T); buildSkyLife(W, T, tod, env.rain || 0);
@@ -661,6 +662,14 @@ function buildWorld(T, env) {
   GFX.wxBase = { tod, top0: skyCols[0], hor0: skyCols[1], cloud0: tod === 'night' ? 0.25 : (T.def.sky === 'cloudy' ? 0.5 : T.def.sky === 'desert' ? 0.12 : 0.32),
     sun0: tod === 'night' ? 0.55 : 1.25, hemi0: hemi.intensity - (tod === 'night' ? 0 : env.rain > 0.2 ? 0.15 : 0),
     cloudCol0: tod === 'sunset' ? '#ffc9a0' : tod === 'night' ? '#20283a' : '#ffffff', sunCol0: tod === 'sunset' ? '#ff9a4a' : tod === 'night' ? '#8899cc' : '#fff2cc', last: null };
+  // v1.4: carrera que empieza al atardecer y termina de noche (el mundo se arma de noche y se "aclara" al principio)
+  GFX.dusk = null;
+  if (env.dusk && tod === 'night') {
+    const mats = [];
+    W.traverse(o => { const m = o.material; for (const mm of Array.isArray(m) ? m : [m]) if (mm && mm.emissive && (mm.emissive.r + mm.emissive.g + mm.emissive.b) > 0.01 && !mats.some(x => x[0] === mm)) mats.push([mm, mm.emissiveIntensity]); });
+    GFX.dusk = { k: -1, mats, hemi, hemiNight: hemi.intensity, hemiDusk: 0.3 + (GFX.scene.environment ? 0 : 0.35), amb: nightAmb, fl: nightFl, lampM: nightLampM, lit: false };
+    updateDusk(0);
+  }
   // cámaras de TV
   GFX.tvCams = [];
   for (let i = 0; i < N; i += 150) {
@@ -1099,6 +1108,22 @@ function renderMirror(car) {
   const el = document.getElementById('mirror'); if (el) { el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = x + 'px'; el.style.display = 'block'; }
 }
 
+/* ---------- v1.4: del atardecer a la noche (k = 0 atardecer · 1 noche cerrada) ---------- */
+function updateDusk(k) {
+  const D = GFX.dusk, B = GFX.wxBase; if (!D || !B) return;
+  k = clamp(k, 0, 1); if (Math.abs(k - D.k) < 0.003) return; D.k = k;
+  const C = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+  B.top0 = C('#26335f', '#03060f'); B.hor0 = C('#f0955a', '#0f1830'); B.cloudCol0 = C('#ffc9a0', '#20283a'); B.sunCol0 = C('#ff9a4a', '#8899cc');
+  B.sun0 = lerp(1.05, 0.55, k); B.hemi0 = lerp(D.hemiDusk, D.hemiNight, k); B.last = null;
+  if (GFX.sun) GFX.sun.color.set(C('#ffc08a', '#c8d4ff'));
+  if (GFX.sunDir) { const a = new THREE.Vector3(-0.8, 0.12, 0.5).normalize(), b = new THREE.Vector3(0.3, 0.55, -0.6).normalize(); GFX.sunDir.copy(a.lerp(b, k).normalize()); if (GFX.sky && GFX.sky.material.uniforms.sunDir) GFX.sky.material.uniforms.sunDir.value.copy(GFX.sunDir); }
+  if (D.hemi) { D.hemi.color.set(C('#dfefff', '#4a5a88')); D.hemi.groundColor.set(C('#4a5a3a', '#1a1a1a')); }
+  if (GFX.sky && GFX.sky.material.uniforms.night) GFX.sky.material.uniforms.night.value = smooth01(0.45, 0.9, k);
+  // se prenden las luces del circuito
+  const L = smooth01(0.35, 0.55, k); D.lit = L > 0.5;
+  if (D.amb) D.amb.intensity = 0.35 * L; if (D.fl) D.fl.intensity = 0.55 * L; if (D.lampM) D.lampM.color.set(L > 0.5 ? '#fff8e0' : '#6b6b66');
+  for (const [m, i0] of D.mats) m.emissiveIntensity = i0 * L;
+}
 /* ---------- Clima en vivo: cielo, nubes, sol, luz y niebla siguen a la simulación ---------- */
 function updateWeatherVisuals(cloud, rain) {
   const B = GFX.wxBase, sky = GFX.sky; if (!B || !sky || !GFX.scene.fog) return;

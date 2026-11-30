@@ -16,7 +16,22 @@ Funciona en computadora y en celular (en iPhone, abrilo desde Safari; se puede a
 - Modo carrera como piloto o dueño de escudería
 - Carrera rápida, fin de semana completo, escenarios, contrarreloj y entrenamiento de frenada
 - Repeticiones, modo foto y cámaras de TV
-- Teclado, joystick o pantalla táctil
+- Teclado, joystick o pantalla táctil (con botones que se pueden mover y agrandar)
+- **Online con amigos** con un código de sala, sin pagar servidores
+- Licencias de piloto, director de equipo, logros y estadísticas
+- Largada con embrague, pit stop interactivo y telemetría de cada vuelta
+- Desafíos por link: mandale tu vuelta a un amigo para que intente ganarle a tu fantasma
+
+## 🌐 Online
+
+1. Uno entra a **Online → Crear sala** y recibe un código.
+2. Los demás entran a **Online → Unirse** y ponen ese código.
+3. El que creó la sala elige el circuito y larga.
+
+Pueden jugar hasta 8 personas, con o sin autos de la IA.
+
+- **Sin servidor:** el que crea la sala hace de host desde su propio celular o compu, que tiene que quedar prendido durante la carrera. La conexión inicial usa el servicio gratuito de [PeerJS](https://peerjs.com) para que los jugadores se encuentren; después, los datos van directo entre los dispositivos.
+- **100% en tu casa:** si preferís que no pase nada por internet, prendé el servidor local de la carpeta [`server/`](server/LEEME.md) en una compu y abran el juego desde la dirección que muestra.
 
 ## Controles (teclado)
 

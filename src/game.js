@@ -372,7 +372,7 @@ function setupTouch() {
   sl.addEventListener('pointermove', e => { if (e.pointerId !== sid) return; const range = Math.max(50, innerWidth * 0.09); INPUT.touch.analog = clamp((e.clientX - x0) / range, -1, 1); knob.style.transform = `translate(calc(-50% + ${INPUT.touch.analog * range}px),-50%)`; });
   const up = e => { if (e.pointerId !== sid) return; sid = null; INPUT.touch.analog = 0; knob.classList.remove('on'); knob.style.transform = 'translate(-50%,-50%)'; };
   sl.addEventListener('pointerup', up); sl.addEventListener('pointercancel', up);
-  applyTouchMode();
+  applyTouchMode(); applyTouchLayout();
   // en celular: calidad baja la primera vez, tabla compacta
   if (IS_PHONE && !SET.mobileInit) { SET.mobileInit = true; SET.quality = 'low'; SET.fx2 = false; saveSettings(); }
   if (IS_TOUCH) $('#tower').classList.add('compact');
@@ -408,10 +408,15 @@ $$('[data-go]').forEach(b => b.addEventListener('click', () => {
   else if (g === 'garage') { show('garage'); renderLiveryEditor(); }
   else if (g === 'scenarios') { show('scen'); renderScenarios(); }
   else if (g === 'training') openSetup('train');
+  else if (g === 'online') { show('online'); renderOnline(); }
+  else if (g === 'director') openSetup('director');
+  else if (g === 'lic') { show('lic'); renderLicenses(); }
+  else if (g === 'ach') { show('ach'); renderAch(); }
 }));
 $$('.back').forEach(b => b.addEventListener('click', () => {
   AUDIO.click();
   if (b.dataset.to === 'menu') return goMenu();
+  if (APP.screen === 'online' && NET.role) { if (NET.role === 'host' && NET.players.length > 1 && !confirm('Si salís se cierra la sala para todos. ¿Salir?')) return; netLeave(); }
   if (APP.screen === 'settings' && APP.settingsBack === 'pause') return show('pause');
   if (APP.screen === 'career' && CAREER.step && CAREER.step !== 'start') { CAREER.step = 'start'; return renderCareerStart(); }
   goMenu();
@@ -463,6 +468,8 @@ function renderSettings() {
     segOpt('Comentarista', [['off', 'No'], ['text', 'Texto'], ['voice', 'Texto y voz']], SET.comm || 'text', v => { SET.comm = v; saveSettings(); }),
     segOpt('Calidad gráfica', [['low', 'Baja'], ['mid', 'Media'], ['high', 'Alta'], ['ultra', 'Ultra']], SET.quality, v => { SET.quality = v; saveSettings(); setQuality(v); toast('Calidad ' + { low: 'Baja', mid: 'Media', high: 'Alta', ultra: 'Ultra' }[v] + ' · ' + QDESC[v] + (APP.state === 'menu' ? '' : ' (vegetación y público: al cargar el próximo circuito)')); }),
     segOpt('Línea ideal', [['off', 'No'], ['corners', 'Curvas'], ['full', 'Completa']], SET.line, v => { SET.line = v; saveSettings(); }),
+    segOpt('Largada', [[true, 'Con embrague (vos manejás las vueltas)'], [false, 'Automática']], SET.clutch !== false, v => { SET.clutch = v; saveSettings(); }),
+    segOpt('Pit stop', [[true, 'Interactivo (salís con la luz verde)'], [false, 'Automático']], SET.pitGame !== false, v => { SET.pitGame = v; saveSettings(); if (APP.race) APP.race.opts.pitGame = v; }),
     segOpt('Asistencia de frenado', [[true, 'Sí'], [false, 'No']], SET.brakeAssist, v => { SET.brakeAssist = v; saveSettings(); if (APP.race) APP.race.opts.brakeAssist = v; }),
     segOpt('Unidades', [['kmh', 'km/h'], ['mph', 'mph']], SET.units, v => { SET.units = v; saveSettings(); }),
     segOpt('Dirección táctil', [['slide', 'Deslizar'], ['buttons', 'Botones'], ['tilt', 'Inclinar']], SET.touchSteer, v => { SET.touchSteer = v; if (v === 'tilt') enableTilt(); saveSettings(); applyTouchMode(); }),
@@ -471,6 +478,7 @@ function renderSettings() {
     textOpt('Tu nombre', SET.name, v => { SET.name = v.slice(0, 24) || 'Jugador'; saveSettings(); }),
     textOpt('Tu número', SET.num, v => { SET.num = clamp(parseInt(v) || 7, 2, 99); saveSettings(); }, 'number'),
   );
+  { const b = document.createElement('button'); b.textContent = '✋ Mover y agrandar los botones táctiles'; b.style.marginTop = '10px'; b.onclick = () => { AUDIO.click(); openTouchEditor(); }; o.append(b); }
 }
 
 /* ---------------- MINIATURAS DE CIRCUITO ---------------- */
@@ -512,7 +520,7 @@ function renderCarInfo() {
 }
 function openSetup(mode) {
   APP.setupMode = mode;
-  $('#setup-title').textContent = mode === 'tt' ? 'Contrarreloj' : mode === 'train' ? '🎓 Entrenamiento de frenada' : 'Carrera rápida';
+  $('#setup-title').textContent = mode === 'tt' ? 'Contrarreloj' : mode === 'train' ? '🎓 Entrenamiento de frenada' : mode === 'director' ? '🎧 Director de equipo · elegí tu equipo' : 'Carrera rápida';
   const tl = $('#track-list'); tl.innerHTML = '';
   TRACKS.slice().sort((a, b) => CALENDAR_ORDER.indexOf(a.id) - CALENDAR_ORDER.indexOf(b.id)).forEach(td => {
     const T = trackPreview(td), best = LS.get('tt_' + td.id, null);
@@ -531,12 +539,20 @@ function openSetup(mode) {
   });
   renderCarInfo();
   const o = $('#setup-opts'); o.innerHTML = '';
+  if (mode === 'director') {
+    if (!['sim', 'random', 'back'].includes(QS.grid)) QS.grid = 'sim';
+    const i = document.createElement('p'); i.className = 'mut'; i.innerHTML = 'No manejás: elegí un piloto y vas a dirigir a él y a su compañero desde el muro. Decidís cuándo paran, qué gomas ponen, el modo del motor y las órdenes de equipo.'; o.append(i);
+    o.append(segOpt('Vueltas', [[5, '5'], [8, '8'], [12, '12'], [20, '20']], [5, 8, 12, 20].includes(QS.laps) ? QS.laps : 8, v => QS.laps = v),
+      segOpt('Largada', [['sim', 'Simular quali'], ['random', 'Aleatoria'], ['back', 'Desde el fondo']], QS.grid, v => QS.grid = v));
+    if (![5, 8, 12, 20].includes(QS.laps)) QS.laps = 8;
+  }
   if (mode === 'race') {
+    const eras = [['modern', 'Actual'], ['60s', 'Leyendas 60s'], ['80s', 'Turbo 80s'], ['90s', 'V10 90s']]; if (protoUnlocked()) eras.push(['proto', '🚀 Prototipos del futuro']); else if (QS.era === 'proto') QS.era = 'modern';
     o.append(
       segOpt('Vueltas', [[3, '3'], [5, '5'], [8, '8'], [12, '12'], [20, '20']], QS.laps, v => QS.laps = v),
       segOpt('Largada', [['weekend', 'Fin de semana (FP · Q1-Q3)'], ['quali', 'Clasificar'], ['sim', 'Simular quali'], ['random', 'Aleatoria'], ['back', 'Desde el fondo']], QS.grid, v => QS.grid = v),
       segOpt('Sprint (fin de semana)', [[false, 'No'], [true, 'Sí']], !!QS.sprint, v => QS.sprint = v),
-      segOpt('Época', [['modern', 'Actual'], ['60s', 'Leyendas 60s'], ['80s', 'Turbo 80s'], ['90s', 'V10 90s']], QS.era || 'modern', v => QS.era = v),
+      segOpt('Época', eras, QS.era || 'modern', v => QS.era = v),
       segOpt('Dificultad IA', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil'], ['legend', 'Leyenda']], QS.diff, v => QS.diff = v),
     );
   }
@@ -550,7 +566,7 @@ function openSetup(mode) {
   );
   o.append(
     segOpt('Clima', [['dry', '☀️ Seco'], ['cloudy', '☁️ Nublado'], ['light', '🌦 Lluvia'], ['heavy', '⛈ Tormenta'], ...(mode === 'race' ? [['variable', '🔀 Variable']] : [])], QS.weather, v => QS.weather = v),
-    segOpt('Horario', [['auto', 'Auto'], ['day', 'Día'], ['sunset', 'Atardecer'], ['night', 'Noche']], QS.tod, v => QS.tod = v),
+    segOpt('Horario', [['auto', 'Auto'], ['day', 'Día'], ['sunset', 'Atardecer'], ['night', 'Noche'], ['dusk', 'Atardecer → noche']], QS.tod, v => QS.tod = v),
   );
   if (mode === 'race') o.append(
     segOpt('Neumático inicial', [['auto', 'Auto'], ['S', 'Blando'], ['M', 'Medio'], ['H', 'Duro'], ['I', 'Inter'], ['W', 'Lluvia']], QS.tyre, v => QS.tyre = v),
@@ -573,7 +589,8 @@ $('#setup-go').onclick = () => {
     teams: TEAMS.map(t => Object.assign({}, t, { reliability: 0.8, pitCrew: 0.4 + (t.perf - 78) / 40 })), drivers: DRIVERS.map(d => Object.assign({}, d)), playerId: drv.id,
   };
   // carrera de leyendas: autos y pilotos ficticios de otra época (vos manejás con tu piloto)
-  if (QS.era && QS.era !== 'modern' && APP.setupMode !== 'tt') { const f = eraField(QS.era, cfg.drivers.find(d => d.id === drv.id), TEAMS.findIndex(t => t.id === drv.team)); cfg.teams = f.teams; cfg.drivers = f.drivers; cfg.era = QS.era; }
+  if (QS.era === 'proto' && APP.setupMode === 'race' && protoUnlocked()) cfg.era = 'proto';
+  else if (QS.era && QS.era !== 'modern' && QS.era !== 'proto' && APP.setupMode !== 'tt' && APP.setupMode !== 'director') { const f = eraField(QS.era, cfg.drivers.find(d => d.id === drv.id), TEAMS.findIndex(t => t.id === drv.team)); cfg.teams = f.teams; cfg.drivers = f.drivers; cfg.era = QS.era; }
   if (APP.challengeNext) { APP.challenge = APP.challengeNext; APP.challengeNext = null; } else APP.challenge = null;
   APP.challengeRetry = null;
   if (APP.challenge && APP.setupMode === 'race') {
@@ -584,7 +601,8 @@ $('#setup-go').onclick = () => {
     if (C.era && C.era !== 'modern') { const f = eraField(C.era, cfg.drivers.find(d => d.id === cfg.playerId), TEAMS.findIndex(t => t.id === DRIVERS.find(d => d.id === cfg.playerId).team)); cfg.teams = f.teams; cfg.drivers = f.drivers; cfg.era = C.era; } else { delete cfg.era; cfg.teams = TEAMS.map(t => Object.assign({}, t, { reliability: 0.8, pitCrew: 0.4 + (t.perf - 78) / 40 })); cfg.drivers = DRIVERS.map(d => Object.assign({}, d)); }
   }
   APP.weekend = null;
-  if (APP.setupMode === 'tt') { cfg.mode = 'tt'; startSession(cfg); }
+  if (APP.setupMode === 'director') { cfg.mode = 'race'; cfg.director = true; cfg.gridMode = QS.grid; startSession(cfg); }
+  else if (APP.setupMode === 'tt') { cfg.mode = 'tt'; startSession(cfg); }
   else if (APP.setupMode === 'train') { cfg.mode = 'tt'; cfg.training = true; startSession(cfg); }
   else if (QS.grid === 'weekend') { APP.weekend = { stage: 'fp', sprint: !!QS.sprint, laps: cfg.laps, bonus: 0, pool: null, elimQ1: [], elimQ2: [], obj: {} }; cfg.mode = 'quali'; cfg.next = 'race'; cfg.practice = true; startSession(cfg); }
   else if (QS.grid === 'quali') { cfg.mode = 'quali'; cfg.next = 'race'; startSession(cfg); }
@@ -624,16 +642,18 @@ function startSession(cfg) {
 }
 function startSessionNow(cfg) {
   AUDIO.init(); APP.worldIsMenu = false;
+  if (cfg.kind === 'online') cfg.playerId = cfg.me; else APP.online = false;
   APP.cfg = cfg;
   const T = getTrack(cfg.track);
   const [rain, variable] = weatherVals(cfg.weather);
-  const tod = cfg.tod === 'auto' || !cfg.tod ? (T.def.night ? 'night' : 'day') : cfg.tod;
+  let tod = cfg.tod === 'auto' || !cfg.tod ? (T.def.night ? 'night' : 'day') : cfg.tod;
+  const dusk = tod === 'dusk'; if (dusk) tod = 'night'; // atardecer → noche: se arma de noche y arranca con luz de atardecer
   const mode = cfg.mode;
   const baseCloud = tod === 'night' ? 0.25 : (T.def.sky === 'cloudy' ? 0.5 : T.def.sky === 'desert' ? 0.12 : 0.32);
-  const race = new Race({ track: T, mode, laps: mode === 'race' ? cfg.laps : 999, diff: DIFF[cfg.diff] || 0.95, rain, variable, weatherMode: cfg.weather || 'dry', baseCloud, wear: cfg.wear, damage: cfg.damage, vsc: scMode() !== 'off', scMode: scMode(), formation: cfg.kind === 'quick' ? QS.formation !== false : cfg.formation !== false, failures: cfg.kind === 'quick' ? (QS.failures || 'rare') : (cfg.failures || 'rare'), wind: cfg.kind === 'quick' ? QS.wind !== false : cfg.wind !== false, flPoint: cfg.kind === 'quick' ? !!QS.flPoint : !!cfg.flPoint, puRisk: cfg.puRisk || 0, wetStartSC: true, brakeAssist: SET.brakeAssist, ambient: tod === 'night' ? 22 : 27 });
+  const race = new Race({ track: T, mode, laps: mode === 'race' ? cfg.laps : 999, diff: DIFF[cfg.diff] || 0.95, rain, variable, weatherMode: cfg.weather || 'dry', baseCloud, wear: cfg.wear, damage: cfg.damage, vsc: scMode() !== 'off', scMode: scMode(), formation: cfg.kind === 'quick' ? QS.formation !== false : cfg.formation !== false, failures: cfg.kind === 'quick' ? (QS.failures || 'rare') : (cfg.failures || 'rare'), wind: cfg.kind === 'quick' ? QS.wind !== false : cfg.wind !== false, flPoint: cfg.kind === 'quick' ? !!QS.flPoint : !!cfg.flPoint, puRisk: cfg.puRisk || 0, wetStartSC: true, brakeAssist: SET.brakeAssist, ambient: tod === 'night' ? 22 : 27, netRole: cfg.kind === 'online' ? cfg.net : null, clutch: SET.clutch !== false && cfg.kind !== 'scenario', pitGame: SET.pitGame !== false });
   race.teamOrder = cfg.teams.map(t => t.id);
   APP.race = race; APP.T = T;
-  buildWorld(T, { tod, rain: race.rain, wet: race.wetness, cloudy: race.cloud > 0.6, teams: cfg.teams });
+  buildWorld(T, { tod, dusk, rain: race.rain, wet: race.wetness, cloudy: race.cloud > 0.6, teams: cfg.teams }); APP.duskMsg = false;
   if (GFX.wxBase) GFX.wxBase.last = null; updateWeatherVisuals(race.cloud, race.rain);
   if (GFX.fx && GFX.fx.rain && race.wind) GFX.fx.rain.wind = [Math.sin(race.wind.dir) * race.wind.v * 0.8, Math.cos(race.wind.dir) * race.wind.v * 0.8];
   const startTyre = (pos) => rain > 0.6 ? 'W' : rain > 0.2 ? 'I' : (pos < 10 ? (Math.random() < 0.6 ? 'S' : 'M') : (Math.random() < 0.5 ? 'M' : 'H'));
@@ -700,8 +720,11 @@ function startSessionNow(cfg) {
   if (mode === 'race' && cfg.kind !== 'scenario' && race.state === 'grid') { try { buildGridCeremony(race); } catch (e) { } }
   if (cfg.kind === 'scenario') setupScenario(race, cfg);
   if (cfg.training) setupTraining(race);
+  if (cfg.kind === 'online') netSetupRace(race, cfg);
+  telReset(); endDirector(); if (cfg.director) setupDirector(race); APP.poleCounted = false;
+  if (cfg.license) setupLicense(race, cfg); else APP.lic = null;
 }
-function restartSession() { const cfg = APP.cfg; if (cfg) { if (APP.challengeRetry && cfg.kind === 'quick') { APP.challenge = APP.challengeRetry; APP.challengeRetry = null; } cfg.gridOrder = cfg.gridOrderOriginal || cfg.gridOrder; startSession(cfg); } }
+function restartSession() { const cfg = APP.cfg; if (APP.online) return; if (cfg) { if (APP.challengeRetry && cfg.kind === 'quick') { APP.challenge = APP.challengeRetry; APP.challengeRetry = null; } cfg.gridOrder = cfg.gridOrderOriginal || cfg.gridOrder; startSession(cfg); } }
 
 /* ---------------- FANTASMA (contrarreloj) ---------------- */
 function setupGhost(car) {
@@ -754,16 +777,20 @@ function resetPlayer() {
 }
 function cycleCam() { const i = CAM_MODES.indexOf(CAM.mode); CAM.mode = CAM_MODES[(i + 1) % CAM_MODES.length]; CAM.init = false; const el = $('#h-cam'); el.textContent = '🎥 ' + CAM_NAMES[CAM.mode]; el.style.opacity = 1; clearTimeout(el.h); el.h = setTimeout(() => el.style.opacity = 0, 1500); }
 function togglePause() {
+  $('#p-restart').classList.toggle('hidden', !!APP.online); $('#p-replay').classList.toggle('hidden', !!APP.online); $('#p-photo').classList.toggle('hidden', !!APP.online);
+  if (APP.state === 'race' && APP.online) toast('🌐 Online la carrera sigue: mientras estés en pausa, tu auto lo maneja la IA');
   if (APP.state === 'race') { APP.state = 'paused'; show('pause'); refreshHints(); navFocus(null); speechSynthesis && speechSynthesis.pause && speechSynthesis.pause(); }
   else if (APP.state === 'paused') { APP.state = 'race'; show(null); speechSynthesis && speechSynthesis.resume && speechSynthesis.resume(); }
 }
 $('#p-resume').onclick = () => togglePause();
 $('#p-replay').onclick = () => openReplay();
 $('#p-photo').onclick = () => openPhoto();
+$('#p-tel').onclick = () => openTelemetry();
 $('#p-restart').onclick = () => { show(null); restartSession(); };
 $('#p-settings').onclick = () => { APP.settingsBack = 'pause'; renderSettings(); show('settings'); };
 $('#p-quit').onclick = () => {
   const r = APP.race;
+  if (APP.online) { if (NET.role === 'host' && NET.players.length > 1 && !confirm('Sos el host: si abandonás se termina la carrera para todos. ¿Abandonar?')) return; netLeave(); return goMenu(); }
   if (r && r.mode === 'race' && APP.cfg.kind === 'career') {
     // abandonar en carrera de campeonato = abandono
     r.player.retired = true; r.player.retireReason = 'Abandonó';
@@ -928,10 +955,14 @@ function handleEvents(race) {
       case 'rainStop': radio('Paró de llover. La pista se va a ir secando de a poco; cuando aparezca la línea seca, lisos.'); break;
       case 'limits': showMsg('VUELTA INVALIDADA', 'Límites de pista', 1500, '#ff6b6b'); break;
       case 'reset': break;
+      case 'launch': if (e.car === p) { const t = { perfect: ['🚀 ¡LARGADA PERFECTA!', '#22c55e'], good: ['👍 Buena largada', '#eab308'], bog: ['😬 SE AHOGÓ EL MOTOR', '#60a5fa'], spin: ['🔥 PATINARON LAS RUEDAS', '#ef4444'] }[e.q]; if (t) showMsg(t[0], e.q === 'perfect' || e.q === 'good' ? 'Vueltas justas al soltar el embrague' : e.q === 'bog' ? 'Pocas vueltas al soltar el embrague' : 'Demasiadas vueltas al soltar el embrague', 1800, t[1]); if (e.q === 'perfect') rumble(0.4, 0.8, 300); try { achEvent('launch', { q: e.q }); } catch (x) { } } break;
+      case 'pitRelease': if (e.car === p) { if (e.unsafe) { achEvent('unsafe'); showMsg('⚠ SUELTA INSEGURA', 'Saliste antes de la luz verde · +5 s', 2500, '#ef4444'); radio('¡Esperá la luz verde! Nos van a sancionar por la suelta insegura.'); } else if (!e.auto) { const r = e.react; showMsg(r < 0.25 ? '⚡ ¡SALIDA RELÁMPAGO!' : 'Salida del box', 'Reacción ' + r.toFixed(2) + ' s', 1600, r < 0.25 ? '#22c55e' : r < 0.6 ? '#eab308' : '#ff9f43'); try { achEvent('pitReact', { r }); } catch (x) { } } } break;
     }
   }
 }
 function onPlayerLap(race, e) {
+  try { telLap(race, e); statsLap(race, e); } catch (x) { }
+  if (APP.lic) return;
   try { tvLapCompare(race, race.player); } catch (x) { }
   const p = race.player;
   if (race.mode === 'race') {
@@ -955,8 +986,9 @@ function onPlayerLap(race, e) {
         APP.ghost = { t: e.t, f: fr, s: mono };
         LS.set('ghost_' + race.T.def.id, APP.ghost);
         if (!APP.ghostMesh) setupGhost(p);
-        radio(best ? `¡Nuevo récord! Mejoraste por ${(best.t - e.t).toFixed(3)} segundos.` : '¡Primer tiempo registrado! Ahora tenés un fantasma para batir.');
+        radio(best ? `¡Nuevo récord! Mejoraste por ${(best.t - e.t).toFixed(3)} segundos.` : '¡Primer tiempo registrado! Ahora tenés un fantasma para batir.'); if (best) achEvent('ttRecord');
       }
+      if (valid && !e.pending && APP.codeChal && APP.codeChal.track === race.T.def.id && QS.ghostSrc === 'imp' && !APP.codeChal.won && e.t < APP.codeChal.t) { APP.codeChal.won = true; showMsg('🔗 ¡LE GANASTE!', `Mejoraste el ${fmtT(APP.codeChal.t)} de ${APP.codeChal.who}`, 3500, '#22c55e'); radio(`¡Le ganaste a ${APP.codeChal.who}! Mandale tu tiempo.`); achEvent('codeWin'); }
       APP.ghostRec = []; APP.delta = null;
     } else if (race.mode === 'quali') {
       if (e.pending) { APP.qualiPending = true; showMsg(fmtT(e.t), '🔍 Vuelta en revisión por límites de pista…', 3000, '#ffd400'); return; }
@@ -1252,6 +1284,20 @@ function updateHUD(race, dt) {
 }
 
 /* ---------- v26: vibración según el piso (pianos, pasto, grava, bloqueos, planos, aquaplaning) ---------- */
+function launchPitHUD(race, p) {
+  const lm = $('#launch'), pg = $('#pitgame'); if (!lm || !pg) return;
+  const showL = race.state === 'lights' && race.opts.clutch && race.mode === 'race' && !p.autopilot;
+  lm.classList.toggle('hidden', !showL);
+  if (showL) { const r = p.launchRpm || 0; lm.querySelector('.lm-fill').style.height = (r * 100).toFixed(1) + '%'; lm.querySelector('.lm-fill').style.background = r < 0.5 ? '#60a5fa' : r > 0.84 ? '#ef4444' : r >= 0.6 && r <= 0.78 ? '#22c55e' : '#eab308'; }
+  const P = p.pit, showP = !!(P && P.phase === 'stop' && race.opts.pitGame && !P.dt && !p.autopilot);
+  pg.classList.toggle('hidden', !showP);
+  if (showP) {
+    const done = P.serviced || P.stopT <= 0, k = done ? 1 : clamp(1 - P.stopT / (P.stop0 || 1), 0, 1);
+    pg.className = done ? 'go' : '';
+    pg.querySelector('.pg-bar i').style.width = (k * 100).toFixed(0) + '%';
+    pg.querySelector('.pg-t').textContent = done ? '🟢 ¡VAMOS! Acelerá' : (P.armed ? '🔴 Esperá la luz verde…' : '🔴 Soltá el acelerador y esperá');
+  }
+}
 function rumbleTick(p, dt) {
   if (!SET.rumble || !p || p.speed < 3) return;
   const R = APP.rmb = APP.rmb || { t: 0, k: false }; R.t -= dt; if (R.t > 0) return; R.t = 0.08;
@@ -1316,6 +1362,7 @@ function introCards(race, I) {
 /* ---------- v26: modo foto (cámara libre, filtros, guardar en el álbum) ---------- */
 const PH = { on: false };
 function openPhoto() {
+  if (APP.online) return toast('El modo foto no está disponible online');
   const race = APP.race; if (!race || !(APP.state === 'race' || APP.state === 'paused')) return;
   PH.prev = APP.state; APP.state = 'photo'; show(null); $('#hud').classList.add('hidden'); hidePrompt();
   const cam = GFX.camera, dir = new THREE.Vector3(); cam.getWorldDirection(dir);
@@ -1362,7 +1409,7 @@ function updatePhoto(dt) {
 }
 function savePhoto() {
   try {
-    const race = APP.race; GFX.renderer.render(GFX.scene, GFX.camera);
+    const race = APP.race; GFX.renderer.render(GFX.scene, GFX.camera); achEvent('photo');
     const src = GFX.renderer.domElement, W = 1280, H = Math.round(1280 * src.height / Math.max(1, src.width));
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     try { g.filter = photoCSS() || 'none'; } catch (e) { }
@@ -1437,6 +1484,7 @@ function scenarioResult(race, res) {
   else medal = pos <= m[0] ? 'gold' : pos <= m[1] ? 'silver' : pos <= m[2] ? 'bronze' : null;
   const best = LS.get('scen', {}), rank = { gold: 3, silver: 2, bronze: 1 };
   const improved = medal && (!best[sc.id] || rank[medal] > rank[best[sc.id]]); if (improved) { best[sc.id] = medal; LS.set('scen', best); }
+  if (medal) achEvent('scen', { id: sc.id, medal });
   const box = document.createElement('div'); box.className = 'box'; box.style.marginBottom = '12px';
   box.innerHTML = `<h3>📜 ${sc.name}</h3><div style="font-size:20px">${medal ? `${MEDAL[medal]} ¡Medalla de ${{ gold: 'oro', silver: 'plata', bronze: 'bronce' }[medal]}!${improved ? ' <span class="mut">(nuevo récord)</span>' : ''}` : '❌ Sin medalla esta vez'}</div>`;
   const b = $('#res-body'); b.insertBefore(box, b.firstChild);
@@ -1507,6 +1555,9 @@ function ghostOpts() {
     const row = document.createElement('div'); row.className = 'row2';
     row.innerHTML = '<button id="gh-exp">⬇ Exportar mi fantasma</button><button id="gh-imp">⬆ Importar fantasma</button>';
     d.append(row);
+    const row2 = document.createElement('div'); row2.className = 'row2'; row2.innerHTML = '<button id="gh-share" class="cta">🔗 Desafiar a un amigo</button><button id="gh-paste">📥 Pegar desafío</button>'; d.append(row2);
+    row2.querySelector('#gh-share').onclick = () => shareChallenge(QS.track); row2.querySelector('#gh-paste').onclick = () => pasteChallenge();
+    if (APP.codeChal && APP.codeChal.track === QS.track && QS.ghostSrc === 'imp') { const m = document.createElement('div'); m.className = 'mut'; m.style.marginTop = '6px'; m.innerHTML = `🔗 Desafío de <b>${APP.codeChal.who.replace(/[<>&]/g, '')}</b>: ${fmtT(APP.codeChal.t)} — ¡ganale!`; d.append(m); }
     row.querySelector('#gh-exp').onclick = () => { const g = LS.get('ghost_' + QS.track, null); if (!g) return toast('Todavía no tenés una vuelta guardada en este circuito'); const blob = new Blob([JSON.stringify({ v: 1, kind: 'f1ghost', track: QS.track, t: g.t, who: SET.name, f: g.f, s: g.s })], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `fantasma_${QS.track}_${g.t.toFixed(3)}.f1ghost`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Fantasma exportado: pasáselo a un amigo'); };
     row.querySelector('#gh-imp').onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.f1ghost,.json,application/json'; inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { if (importGhostText(r.result)) openSetup('tt'); }; r.readAsText(f); }; inp.click(); };
   };
@@ -1549,10 +1600,13 @@ function classify(race) {
 }
 function finishRaceNow() {
   const race = APP.race; if (!race) return;
+  if (APP.online) { if (NET.role === 'host' && !NET.results) netFinishRace(race); return; }
   if (APP.state === 'podium' || APP.state === 'results') return; // ya terminó: no saltear ni duplicar la ceremonia
   if (!APP.podium && race.mode === 'race' && !(APP.cfg && APP.cfg.sprint)) { startPodium(race); return; }
   const res = classify(race);
   APP.state = 'results'; APP.lastResults = res;
+  try { statsRace(res, race, APP.cfg); } catch (e) { }
+  if (APP.cfg && APP.cfg.director) endDirector();
   const cfg = APP.cfg;
   if (cfg.kind === 'career') { if (cfg.sprint) careerApplySprint(res, race); else careerApplyRace(res, race); }
   let html = `<table class="std"><tr><th>Pos</th><th>Piloto</th><th>Equipo</th><th>Tiempo</th><th>Mejor vuelta</th><th>Largó</th><th>Paradas</th><th>Pts</th></tr>`;
@@ -1600,7 +1654,7 @@ function showQualiResults() {
   btn('Ir a la carrera ▶', () => endQuali(false), true);
   if (myPos <= 3 && !APP.qInterviewed) { APP.qInterviewed = true; $('#res-body').appendChild(interviewBox('quali', myPos, k => { const S = CAREER.save; if (cfg.kind === 'career' && S) { S.rep = clamp(S.rep + (k === 1 ? 1 : 0.5), 0, 100); saveCareer(); } })); }
   show('results');
-  if (myPos === 1) radio('¡Pole position! ¡Qué vuelta, qué vuelta!');
+  if (myPos === 1) { radio('¡Pole position! ¡Qué vuelta, qué vuelta!'); if (!APP.poleCounted) { APP.poleCounted = true; achEvent('pole'); } }
 }
 /* ---------- Fin de semana completo: práctica con objetivos, Q1/Q2/Q3 con eliminación, sprint ---------- */
 function showPracticeResults() {
@@ -1635,7 +1689,7 @@ function showQSegment() {
   const acts = $('#res-actions'); acts.innerHTML = '';
   const btn = (t, f, cta) => { const b = document.createElement('button'); b.textContent = t; if (cta) b.className = 'cta'; b.onclick = () => { AUDIO.click(); f(); }; acts.appendChild(b); };
   btn('Intentar otra vuelta', () => { APP.state = 'race'; show(null); });
-  btn(`Terminar ${seg.toUpperCase()} ▶`, () => endQSegment(list, cut), true);
+  btn(`Terminar ${seg.toUpperCase()} ▶`, () => { if (seg === 'q3' && myPos === 1 && !APP.poleCounted) { APP.poleCounted = true; achEvent('pole'); } endQSegment(list, cut); }, true);
   show('results');
 }
 function endQSegment(list, cut) {
@@ -1992,6 +2046,7 @@ function seasonEnd(S) {
   const myPos = posInStandings(S, 'you');
   S.history.push({ season: S.season, champ: ds[0] ? ds[0].name : '—', champTeam: ts[0] ? ts[0].name : '—', myPos, myPts: S.pts.you || 0 });
   if (ds[0] && ds[0].isYou) S.rep = clamp(S.rep + 15, 0, 100);
+  try { const myT = S.drivers.find(d => d.isYou).team; achEvent('champ', { driver: !!(ds[0] && ds[0].isYou), team: S.type === 'team' && ts[0] && ts[0].id === myT }); } catch (e) { }
   // ofertas
   const myTeam = S.drivers.find(d => d.isYou).team;
   S.offers = [];
@@ -2309,6 +2364,7 @@ function recordReplay(race, dt) {
 }
 const RV = { on: false, t: 0, speed: 1, playing: true, focus: 0, cam: 'tv', frames: null, back: null, saved: false, meta: null };
 function openReplay(frames, meta, saved) {
+  if (APP.online && !saved) return toast('La repetición no está disponible online');
   const fr = frames || RPL.frames, race = APP.race;
   if (!race || !fr || fr.length < 10) { toast('Todavía no hay nada para repetir'); return; }
   Object.assign(RV, { on: true, frames: fr, meta: meta || RPL.meta, t: saved ? 0 : Math.max(0, fr.length - 1 - RPL.hz * 15), playing: true, speed: 1, back: APP.state, saved: !!saved, cam: 'tv' });
@@ -2410,7 +2466,7 @@ function exportReplay(frames, meta) {
 }
 async function watchReplayRecord(rec) {
   const meta = rec.meta, T = getTrack(meta.track);
-  await withLoader('Cargando repetición', [['Armando el circuito…', () => { buildWorld(T, { tod: meta.tod === 'night' || meta.tod === 'sunset' ? meta.tod : 'day', rain: meta.rain || 0, teams: meta.drivers.map(d => d.team) }); APP.worldIsMenu = false; }],
+  await withLoader('Cargando repetición', [['Armando el circuito…', () => { buildWorld(T, { tod: meta.tod === 'night' || meta.tod === 'sunset' ? meta.tod : meta.tod === 'dusk' ? 'sunset' : 'day', rain: meta.rain || 0, teams: meta.drivers.map(d => d.team) }); APP.worldIsMenu = false; }],
     ['Preparando autos…', () => {
       const r = new Race({ track: T, mode: 'race', laps: 1 }); r.teamOrder = [];
       meta.drivers.forEach(d => r.addCar({ id: d.id, name: d.name, short: d.short, num: d.num, skill: 85 }, d.team, d.isPlayer));
@@ -2543,7 +2599,7 @@ function checkChallenge(race, res) {
   const me = res.find(r => r.car === race.player); if (!me) return;
   const ok = ch.C.check(me, res, race.player, race);
   const key = 'chal_' + ch.seed, done = LS.get(key, []);
-  if (ok && !done.includes(ch.k)) { done.push(ch.k); LS.set(key, done); }
+  if (ok && !done.includes(ch.k)) { done.push(ch.k); LS.set(key, done); achEvent('weekly'); }
   const t = $('#res-title'); t.innerHTML = (ok ? '🎯✅ ¡Desafío completado! · ' : '🎯❌ Desafío no cumplido · ') + t.innerHTML;
   APP.challenge = null; if (!ok) APP.challengeRetry = ch; // la revancha sigue valiendo para el desafío
 }
@@ -2638,6 +2694,7 @@ function showWreckMenu(race, why) {
   $('#res-body').innerHTML = `<p style="font-size:16px">${p.retireReason || why || 'El auto no puede seguir.'}</p><p class="mut">${mode === 'race' ? 'Podés ver cómo termina la carrera, reintentarla desde la largada o volver al menú.' : 'Podés volver a boxes con el auto reparado y seguir, reintentar la sesión desde cero o volver al menú.'}</p>`;
   const acts = $('#res-actions'); acts.innerHTML = '';
   const btn = (t, f, cta) => { const b = document.createElement('button'); b.textContent = t; if (cta) b.className = 'cta'; b.onclick = () => { AUDIO.click(); f(); }; acts.appendChild(b); };
+  if (APP.online) { btn('Seguir mirando la carrera 👀', () => { APP.state = 'race'; show(null); CAM.mode = 'dir'; }, true); btn('Salir de la sala', () => { netLeave(); goMenu(); }); show('results'); return; }
   if (mode === 'race') btn('Ver el resto de la carrera ⏩', () => { APP.state = 'race'; show(null); APP.simRest = true; }, true);
   else {
     btn('Reparar y volver a pista 🔧', () => { repairPlayer(race); APP.state = 'race'; show(null); showMsg('🔧 AUTO REPARADO', 'Salís de boxes · vuelta de salida', 2500, '#22c55e'); }, true);
@@ -2667,14 +2724,20 @@ addEventListener('resize', onResize);
 function loop(now) {
   requestAnimationFrame(loop);
   if (INPUT.capture) pollPadCapture();
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const rawDt = Math.max(0, (now - lastT) / 1000), dt = Math.min(0.05, rawDt); lastT = now;
   try { pollPadMenu(dt); } catch (e) { }
   const race = APP.race;
   if ((APP.state === 'race' || APP.state === 'paused' || APP.state === 'results') && race) {
     const p = race.player;
+    // online: aunque estés en pausa o mirando el menú de abandono, la carrera sigue para todos
+    if (APP.online && APP.state !== 'race' && APP.state !== 'replay') {
+      if (!p.finished && !p.retired && !p.autopilot) { p.autopilot = true; p.netPauseAuto = true; } p.input = { thr: 0, brk: 0, steer: 0, drs: false, ot: false };
+      if (APP.intro && race.state === 'grid') { APP.intro.t += dt; if (APP.intro.t >= APP.intro.dur) { APP.intro = null; race.start(); } }
+      netUpdate(race, rawDt); handleEvents(race); netTick(race, dt);
+    } else if (APP.online && p.netPauseAuto) { p.netPauseAuto = false; if (!p.finished && !p.retired) p.autopilot = false; }
     if (APP.state === 'race') {
       // simular rápido el resto de la carrera (abandono, o ya cruzaste la meta)
-      if (APP.simRest && race.mode === 'race' && APP.state === 'race') {
+      if (APP.simRest && race.mode === 'race' && APP.state === 'race' && !APP.online) {
         const t0 = performance.now(), limit = race.goT + race.laps * race.T.refLap * 2.2 + 120;
         while (performance.now() - t0 < 30 && race.state !== 'done' && race.time < limit) { race.update(1 / 30); race.events.length = 0; }
         const lead = race.order && race.order[0], frac = lead ? clamp((lead.lap - 1 + lead.s / race.T.L) / race.laps, 0, 1) : 1;
@@ -2684,7 +2747,7 @@ function loop(now) {
       p.input = readInput();
       const ts = race.timeScale || 1;
       if (APP.intro && race.state === 'grid') { APP.intro.t += dt; if (APP.intro.t >= APP.intro.dur) { APP.intro = null; CAM.init = false; race.start(); TVG.until = 0; $('#tvg').classList.remove('on'); } }
-      race.update(dt * ts);
+      if (APP.online) netUpdate(race, rawDt); else race.update(dt * ts);
       rumbleTick(p, dt);
       if (p.flat > 0.05 && p.speed > 15) CAM.shake = Math.max(CAM.shake, p.flat * 0.12 * Math.min(1, p.speed / 60));
       commTick(race, dt);
@@ -2693,9 +2756,10 @@ function loop(now) {
       updateGhost(race, p);
       if ((APP.stratT = (APP.stratT || 0) + dt) > 1) { APP.stratT = 0; try { strategyTick(race); } catch (e) { } }
       // fin de carrera
-      if (race.mode === 'race' && race.state === 'done') finishRaceNow();
-      else if (race.mode === 'race' && APP.finishedShown && (APP.coolT += dt) > 6) APP.simRest = true;
-      if (APP.finishedShown && race.state !== 'done') { race.timeScale = 3; }
+      if (race.mode === 'race' && race.state === 'done' && !APP.online) finishRaceNow();
+      else if (race.mode === 'race' && APP.finishedShown && !APP.online && (APP.coolT += dt) > 6) APP.simRest = true;
+      if (APP.finishedShown && race.state !== 'done' && !APP.online) { race.timeScale = 3; }
+      if (APP.online) netTick(race, dt);
       if (APP.dnfT != null && race.mode === 'race') { if (performance.now() >= APP.dnfT) { APP.dnfT = null; showWreckMenu(race, p.dsq ? 'Descalificado' : 'Abandono'); } }
       // auto destruido o parado sin poder seguir (también en clasificación y contrarreloj)
       if (!p.finished && !APP.simRest && !APP.wreckShown && race.state === 'run') {
@@ -2704,6 +2768,9 @@ function loop(now) {
         else APP.wreckT = null;
       }
       if (APP.train) trainTick(race, p);
+      if (APP.lic) licenseTick(race, p);
+      if (APP.dir) directorTick(race, dt);
+      telRecord(race, p, dt);
       particlesFor(race, dt); stepFly(dt * (race.timeScale || 1)); recordReplay(race, dt * (race.timeScale || 1)); try { tvTick(race, dt); } catch (e) { }
       if (APP.slowmo && performance.now() > APP.slowmo) { APP.slowmo = 0; if (race.timeScale < 1) race.timeScale = 1; }
       // tormenta: rayos y truenos
@@ -2718,7 +2785,7 @@ function loop(now) {
     document.body.classList.toggle('cam-helmet', CAM.mode === 'helmet' && APP.state === 'race');
     document.body.classList.toggle('hud-wheel', SET.hudStyle === 'wheel');
     syncCars(race, dt, CAM.mode, p); updateSafetyCars(race, dt); updateDryLine(race); try { updateAmbient(race, APP.state === 'race' ? dt * (race.timeScale || 1) : 0); } catch (e) { }
-    if (APP.intro && race.state === 'grid') { introCamera(race, APP.intro.t, APP.intro.dur); introCards(race, APP.intro); } else updateCamera(CAM.mode === 'dir' ? directorTarget(race, dt) : p, dt, race.T);
+    if (APP.intro && race.state === 'grid') { introCamera(race, APP.intro.t, APP.intro.dur); introCards(race, APP.intro); } else updateCamera(CAM.mode === 'dir' ? directorTarget(race, dt) : (APP.dirFollow || p), dt, race.T);
     updatePuddles(race); updateWindsocks(race, now / 1000);
     updateLife(APP.state === 'race' ? dt : 0, race, p);
     updateGarages(race, APP.state === 'race' ? dt : 0);
@@ -2728,7 +2795,13 @@ function loop(now) {
     updateRacingLine(race.T, p, race.mode === 'race' && race.state !== 'run' ? 'off' : SET.line);
     stepFX(APP.state === 'race' ? dt : 0, GFX.camera, rainHere, race.player ? (race.player.y || 0) : null);
     updateHUD(race, dt);
+    try { launchPitHUD(race, p); } catch (e) { }
     drawMinimap(race);
+    if (GFX.dusk) {
+      // la noche cae a lo largo de la carrera (cerrada al ~75%)
+      const lead = race.order && race.order[0], k = race.mode === 'race' ? (race.state === 'run' || race.state === 'done' ? clamp(((lead ? lead.progress : 0) / (race.laps * race.T.L)) * 1.35, 0, 1) : 0) : clamp(race.time / 480, 0, 1);
+      updateDusk(k); if (GFX.dusk.lit && !APP.duskMsg) { APP.duskMsg = true; comment('Se encienden los reflectores: cae la noche sobre el circuito.'); }
+    }
     updateWeatherVisuals(race.cloud, race.rain);
     if (GFX.roadMat) { const w = race.wetAt ? race.wetAt(p.s) : race.wetness; GFX.roadMat.roughness = lerp(0.92, 0.25, w); GFX.roadMat.metalness = lerp(0, 0.3, w); }
     try { AUDIO.update(race, p, GFX.camera, dt, APP.state !== 'race', false); AUDIO.updateExtra(race, p, GFX.camera, dt, APP.state !== 'race'); AUDIO.musicTick(false); } catch (e) { }
@@ -2854,6 +2927,8 @@ async function boot() {
     ['Preparando autos y efectos…', () => { GFX.renderer.render(GFX.scene, GFX.camera); }],
   ]);
   show('menu');
+  setTimeout(() => { try { checkChallengeLink(); } catch (e) { } }, 300);
+  addEventListener('hashchange', () => { try { checkChallengeLink(); } catch (e) { } });
   // primer clic habilita el audio
   // intentar arrancar el audio ya; si el navegador lo bloquea, arranca con el primer toque o tecla
   AUDIO.init();

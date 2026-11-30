@@ -6,7 +6,7 @@ from pathlib import Path
 
 SRC = Path(__file__).parent / 'src'
 MODULES = ['trackpts.js', 'data.js', 'flags.js', 'track.js', 'sim.js', 'render.js',
-           'life.js', 'city.js', 'ambient.js', 'audio.js', 'game.js']
+           'life.js', 'city.js', 'ambient.js', 'audio.js', 'net.js', 'game.js', 'extra.js']
 
 html = (SRC / 'template.html').read_text(encoding='utf-8')
 css = (SRC / 'style.css').read_text(encoding='utf-8')

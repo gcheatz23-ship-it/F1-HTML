@@ -41,6 +41,8 @@ class Car {
     this.blueIgnored = 0;
     // v26: modo de ERS (0 recarga · 1 normal · 2 ataque · 3 vuelta rápida), ampollas, planos, aquaplaning, superlicencia, drive-through
     this.ersMode = 1; this.blister = 0; this.flat = 0; this.aquaT = 0; this.slp = 0; this.dtPen = null;
+    // online: un auto remoto no se simula acá, se mueve con lo que llega por la red
+    this.remote = false; this.netBuf = null;
   }
   get name() { return this.driver.short; }
   place(s, lat, speed) {
@@ -78,6 +80,7 @@ class Car {
 class Race {
   constructor(opts) {
     this.opts = opts;
+    this.netRole = opts.netRole || null; // online: 'host' (simula IA, clima y largada) o 'client' (solo su auto)
     this.T = opts.track; this.mode = opts.mode || 'race'; // race | quali | tt
     this.laps = opts.laps || 5; this.time = 0; this.state = 'grid'; // grid, lights, run, done
     this.lightsT = 0; this.lightsOn = 0; this.goT = 0;
@@ -160,12 +163,27 @@ class Race {
     this.state = this.mode === 'race' ? 'grid' : 'run';
     this.lightsT = 0;
   }
+  // largada: con embrague el jugador define si sale perfecto, se le ahoga el motor o patina; la IA varía un poco
+  applyLaunch() {
+    if (this.mode !== 'race') return;
+    for (const c of this.cars) {
+      if (c.remote || c.isSC) continue;
+      let q = 'ok', k = 1;
+      if (c.isPlayer && this.opts.clutch && !c.autopilot) {
+        const r = c.launchRpm || 0;
+        if (r < 0.5) { q = 'bog'; k = 0.5; } else if (r > 0.84) { q = 'spin'; k = 0.62; } else { q = r >= 0.6 && r <= 0.78 ? 'perfect' : 'good'; k = q === 'perfect' ? 1.14 : 1.04; }
+        c.launchQ = q; c.launchR = r; this.emit('launch', { car: c, q, r });
+      } else if (!c.isPlayer) { const u = this.rng(); k = u < 0.12 ? 0.72 : u < 0.3 ? 1.08 : 1; }
+      c.launchK = k; c.launchUntil = this.time + 2.2;
+    }
+  }
   setupRolling(car, startS, speed) {
     car.place(startS, 0, speed); car.lap = 0; car.progress = car.s - this.T.L; car.temp = COMPOUNDS[car.tyre].opt;
     this.state = 'run'; this.goT = 0;
   }
   start() {
     if (this.mode === 'race') for (const c of this.cars) if (c.fuel == null) c.fuel = this.laps * this.T.L * 0.00034 * 1.08 + 1.5;
+    if (this.netRole === 'client') return; // la largada la maneja el host
     if (this.opts.formation && this.mode === 'race' && !this.formationDone) return this.startFormation();
     this.state = 'lights'; this.lightsT = 0; this.lightsOn = 0; this.outT = 4.2 + 0.3 + Math.random() * 1.8;
   }
@@ -206,10 +224,10 @@ class Race {
       const p = this.player;
       if (p && this.mode === 'race' && !p.jumpStart && p.gridS != null) { const g = sampleAt(this.T, p.gridS), gx = g.x + g.nx * p.gridLat, gz = g.z + g.nz * p.gridLat; if (Math.hypot(p.x - gx, p.z - gz) > 0.7) { p.jumpStart = true; this.emit('jumpStart', { car: p }); } }
       const n = Math.min(5, Math.floor(this.lightsT / 0.9));
-      if (n > this.lightsOn) { this.lightsOn = n; this.emit('light', { n }); }
-      if (this.lightsT >= this.outT) { this.state = 'run'; this.lightsOn = 0; this.goT = this.time; this.emit('go'); this.planFailures(); if (this.player && this.player.jumpStart && !this.player.jumpPen) { this.player.jumpPen = true; this.addPenalty(this.player, 5, 'salida en falso'); } if (this.opts.wetStartSC && this.rain > 0.6 && this.opts.scMode === 'sc' && this.mode === 'race') { this.vsc = { until: this.time + 45, start: this.time, sc: true }; this.deploySC(); this.emit('vsc', { on: true, sc: true, wetStart: true }); } for (const c of this.cars) { c.lapStart = this.time; c.secStart = this.time; } }
+      if (n > this.lightsOn && this.netRole !== 'client') { this.lightsOn = n; this.emit('light', { n }); }
+      if (this.lightsT >= this.outT && this.netRole !== 'client') { this.state = 'run'; this.lightsOn = 0; this.goT = this.time; this.emit('go'); this.applyLaunch(); this.planFailures(); if (this.player && this.player.jumpStart && !this.player.jumpPen) { this.player.jumpPen = true; this.addPenalty(this.player, 5, 'salida en falso'); } if (this.opts.wetStartSC && this.rain > 0.6 && this.opts.scMode === 'sc' && this.mode === 'race') { this.vsc = { until: this.time + 45, start: this.time, sc: true }; this.deploySC(); this.emit('vsc', { on: true, sc: true, wetStart: true }); } for (const c of this.cars) { c.lapStart = this.time; c.secStart = this.time; } }
     }
-    if (this.vsc && this.time > this.vsc.until) {
+    if (this.vsc && this.time > this.vsc.until && this.netRole !== 'client') {
       if (this.vsc.sc && this.sc) { if (!this.sc.leaving) { this.sc.leaving = true; this.emit('scIn'); } }
       else if (this.vsc.red && this.opts.scMode === 'sc' && this.mode === 'race' && !this.leaderDone) {
         // tras la bandera roja se relanza detrás del Safety Car (largada lanzada)
@@ -223,6 +241,7 @@ class Race {
     this.stewards();
     // clima
     // clima: primero se nubla, después llueve; al parar se despeja y la pista se seca de a poco
+    if (this.netRole !== 'client') {
     const prevRain = this.rain;
     this.wx.update(this.time); this.rain = this.wx.rain; this.cloud = this.wx.cloud;
     if (prevRain < 0.08 && this.rain >= 0.08) { const part = this.rainFront.cover < 0.9; this.emit('rainStart', { heavy: this.wx.peak > 0.6, part, sec: Math.floor(this.rainFront.c / this.T.L * 3) % 3 + 1 }); this.rainFlagT = this.time; }
@@ -248,6 +267,7 @@ class Race {
       if (FW.done === 0 && this.time > FW.t) { FW.done = 1; FW.active = true; this.emit('wxSoon', { secs: 150, prob: FW.prob, heavy: false, fake: true }); }
       else if (FW.done === 1 && this.time > FW.t + 170) { FW.done = 2; FW.active = false; this.emit('wxMiss'); }
     }
+    }
 
     if (this.sc) {
       // fila detrás del Safety Car: cada auto sigue al que tiene adelante en el orden de carrera
@@ -257,10 +277,11 @@ class Race {
     }
     for (const c of this.cars) {
       if (c.retired) continue;
+      if (c.remote) { this.netPuppet(c, dt); continue; }
       if (c.isPlayer && !c.finished && !c.autopilot) this.playerControl(c, dt); else this.aiControl(c, dt);
       if (c.pit) this.pitStep(c, dt); else this.physics(c, dt);
     }
-    if (this.sc) this.scStep(dt);
+    if (this.sc) { if (this.sc.remote) this.netPuppet(this.sc, dt); else this.scStep(dt); }
     if (this.ghostSC) this.ghostStep(dt);
     if (this.state === 'formation') {
       this.formT += dt;
@@ -288,7 +309,7 @@ class Race {
         c.pos = k + 1;
       });
       this.order = live;
-      if (this.leaderDone && this.cars.every(c => c.finished || c.retired)) this.state = 'done';
+      if (this.netRole !== 'client' && this.leaderDone && this.cars.every(c => c.finished || c.retired)) this.state = 'done';
     } else this.order = this.cars;
   }
 
@@ -302,6 +323,11 @@ class Race {
   playerControl(c, dt) {
     const I = c.input, o = this.opts;
     if (this.state === 'formation') return this.formationPlayer(c, dt);
+    if (this.state === 'lights' && this.opts.clutch && this.mode === 'race') {
+      // largada con embrague: el acelerador sube las vueltas (con inercia); a la luz verde se suelta el embrague solo
+      const tgt = I.thr * 1.08; c.launchRpm = clamp((c.launchRpm || 0) + (tgt - (c.launchRpm || 0)) * dt * (tgt > (c.launchRpm || 0) ? 1.9 : 1.4), 0, 1);
+      c.throttle = I.thr; c.brake = 1; c.steerIn = I.steer; c.revving = I.thr > 0.3; return;
+    }
     if (this.state === 'lights' && I.thr < 0.2) c.lightsArmed = true;
     if (this.state === 'lights' && c.lightsArmed && this.lightsT > 1.2 && I.thr > 0.5 && I.brk < 0.3 && this.mode === 'race') { c.throttle = I.thr * 0.6; c.brake = 0; c.steerIn = I.steer; c.revving = true; return; } // se puede adelantar… y es salida en falso
     if (this.state !== 'run') { c.throttle = I.thr; c.brake = 1; c.steerIn = I.steer; if (this.state === 'lights' && I.thr > 0.5) c.revving = true; return; }
@@ -342,7 +368,7 @@ class Race {
     // velocidad objetivo
     const mu = c.tyreGrip() / 1.73, aeroF = c.perf.aero * (1 - c.wing * 0.3);
     let skill = c.skillF * (c.finished || c.autopilot ? 0.9 : 1);
-    if (c.isPlayer && c.autopilot) skill = 0.9;
+    if (c.isPlayer && c.autopilot) skill = c.director ? c.skillF : 0.9;
     let vt = 1e9;
     const look = 4 + v * v / 70;
     for (let d = 0; d <= look; d += 5) {
@@ -405,6 +431,7 @@ class Race {
         if (c.passSide == null) { const rl = T.rl[c.idx]; c.passSide = ahead.lat - rl > 0 ? -1 : 1; if (Math.abs(ahead.lat + c.passSide * 3.4) > T.hw[c.idx] - 1.2) c.passSide = -c.passSide; }
         c.aiOffT = ahead.lat + c.passSide * 3.4 - T.rl[c.idx]; c.dodge = 0.6;
       }
+      if (c.holdPos > this.time && ahead.team === c.team && ad < 30) vt = Math.min(vt, ahead.speed + (ad - 14) * 0.3); // orden de mantener posiciones
       if (ad < 10 + v * 0.12 && Math.abs(ahead.lat - c.lat) < 2.1) vt = Math.min(vt, stuckAhead ? Math.max(3.5, (ad - 4.5) * 1.3) : ahead.speed - 0.5 + (ad - 6) * 0.3);
       if (this.vsc && ad < 40) vt = Math.min(vt, ahead.speed + (ad - 15) * 0.2);
     } else { c.aiOffT *= Math.max(0, 1 - dt * 0.35); c.passSide = null; }
@@ -544,6 +571,7 @@ class Race {
     const limiter = c.rpm >= PHYS.rpmMax ? 0 : 1; c.limiter = !limiter && c.throttle > 0.5;
     let drive = c.shiftT > 0 ? 0 : c.throttle * P * rpmF * limiter / Math.max(vf, 6);
     drive = Math.min(drive, 12500);
+    if (c.launchK && this.time < c.launchUntil && vf < 45) drive *= c.launchK;
     if (c.reverse) drive = vf > -6 ? -4500 : 0;
     // tracción (TC): no más que el agarre disponible del eje trasero
     const tract = Fmax * 0.62 * (1 + S.diff * 0.06);
@@ -659,6 +687,7 @@ class Race {
       c.x -= nx * over; c.z -= nz * over;
       const vn = c.vx * nx + c.vz * nz;
       const vBefore = Math.hypot(c.vx, c.vz);
+      if (vn > 1.5) c.wallT = this.time; // golpe de verdad (no un roce)
       if (vn > 0) {
         // golpe durísimo contra el muro (>150 km/h y con ángulo): abandono
         if (vBefore * 3.6 > 150 && vn > vBefore * 0.4 && this.canWreck() && !c.crippled) { this.emit('impact', { car: c, v: vn, x: c.x, z: c.z, wall: true }); const into0 = Math.sin(c.h) * nx + Math.cos(c.h) * nz, rs0 = -Math.cos(c.h) * nx + Math.sin(c.h) * nz; this.heavyHit(c, Math.max(151, vBefore * 3.6 * 0.8), into0 > 0.55 ? 'front' : into0 < -0.55 ? 'rear' : 'side', rs0 > 0 ? 1 : -1); this.cripple(c, vBefore * 3.6, null, null); }
@@ -687,6 +716,7 @@ class Race {
   canWreck() { return this.mode === 'race' && this.state === 'run' && this.damageMode === 'real'; }
   // ---------- COMISARIOS ----------
   investigate(c, type, info) {
+    if (c.remote) return;
     if (c.isSC) return;
     if (c.retired || c.finished && type !== 'limits') return;
     if (type === 'limits' && this.time - (c.lastLimInv || -9) < 2) return; c.lastLimInv = this.time;
@@ -694,6 +724,29 @@ class Race {
     const v = { car: c, type, info: info || {}, at: this.time + 3 + this.rng() * 4, label: labels[type], done: false };
     this.inv.push(v); this.emit('investigation', { car: c, kind: type, label: v.label, at: v.at });
     return v;
+  }
+  // online: mueve un auto remoto interpolando los estados que llegaron por la red (con ~0,12 s de colchón)
+  netPuppet(c, dt) {
+    const B = c.netBuf; if (!B || !B.length) return;
+    const rt = performance.now() - 120;
+    while (B.length > 2 && B[1].rt <= rt) B.shift();
+    const a = B[0], b = B.length > 1 && B[1].rt > a.rt ? B[1] : null;
+    let x, z, y, h, v, st, pr;
+    if (b && rt >= a.rt) {
+      const k = clamp((rt - a.rt) / (b.rt - a.rt), 0, 1); let dh = b.h - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      x = a.x + (b.x - a.x) * k; z = a.z + (b.z - a.z) * k; y = a.y + (b.y - a.y) * k; h = a.h + dh * k; v = a.v + (b.v - a.v) * k; st = a.st + (b.st - a.st) * k; pr = a.pr != null && b.pr != null ? a.pr + (b.pr - a.pr) * k : b.pr;
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 60) { x = b.x; z = b.z; y = b.y; h = b.h; } // salto (boxes, volver a la pista)
+    } else {
+      // sin datos nuevos: seguir un poquito en línea recta (máx. 0,3 s)
+      const last = B[B.length - 1], e = clamp((rt - last.rt) / 1000, 0, 0.3);
+      x = last.x + Math.sin(last.h) * last.v * e; z = last.z + Math.cos(last.h) * last.v * e; y = last.y; h = last.h; v = last.v; st = last.st; pr = last.pr != null ? last.pr + last.v * e : null;
+    }
+    c.x = x; c.z = z; c.h = h; c.speed = v; c.vx = Math.sin(h) * v; c.vz = Math.cos(h) * v; c.steer = st || 0; c.yawRate = 0;
+    c.wheelRot = (c.wheelRot || 0) + v * dt / 0.33;
+    c.gear = clamp(1 + Math.floor(v * 3.6 / 42), 1, 8); c.rpm = 6500 + ((v * 3.6) % 42) / 42 * 5000;
+    c.updateTrackPos(); if (y != null && isFinite(y)) c.y = y;
+    // la vuelta sale del progreso que manda el dueño del auto (así coincide en todos los dispositivos)
+    if (pr != null && isFinite(pr)) { c.progress = pr; c.lap = pr < 0 ? 0 : Math.floor(pr / this.T.L) + 1; c.prevS = c.s; }
   }
   // diferencia real con el auto de adelante: los dos tiempos en el mismo punto de control (antes salía "—" cuando estaban en puntos distintos)
   intervalTo(c, prev) {
@@ -732,7 +785,7 @@ class Race {
   cornerName(s) { const cs = this.T.corners; let best = 0, bd = 1e9; cs.forEach((c, k) => { const d = sdist(this.T, s, c.s); if (d < bd) { bd = d; best = k; } }); return 'curva ' + (best + 1); }
   // golpe muy fuerte: el auto queda muy dañado y los comisarios deciden en unos segundos
   cripple(c, kmh, fault, other) {
-    if (c.isSC) return;
+    if (c.isSC || c.remote) return;
     if (c.retired || c.finished || c.crippled) return;
     c.crippled = true; c.wing = 1; c.rw = Math.max(c.rw, 0.8); c.eng = Math.max(c.eng, 0.7); if (c.punct < 0) { const w = [0, 1, 2, 3].find(w => !(c.wheelOff && c.wheelOff[w])); if (w != null) c.punct = w; } c.damage = Math.max(c.damage, 0.85); c.crashKmh = Math.round(kmh);
     c.vx *= 0.35; c.vz *= 0.35;
@@ -787,6 +840,7 @@ class Race {
   }
   // zone: 'front' (alerón delantero), 'rear' (alerón trasero), 'side' (suspensión / pinchazo); side: +1 derecha, -1 izquierda
   applyDamage(c, d, zone, side) {
+    if (c.remote) return;
     if (c.isSC) return;
     if (this.damageMode === 'off' || !(d > 0)) return;
     zone = zone || 'front'; side = side || (this.rng() < 0.5 ? -1 : 1);
@@ -813,6 +867,7 @@ class Race {
   // golpe fuerte: según la velocidad del impacto se rompen piezas grandes y se pueden salir ruedas
   //  zone: front/rear/side · side: +1/-1 (lado del auto que golpeó) · kmh: velocidad del impacto
   heavyHit(c, kmh, zone, side) {
+    if (c.remote) return;
     if (c.isSC) return;
     if (this.damageMode !== 'real' || !(kmh > 40) || c.retired) return;
     const ai = !c.isPlayer; if (ai && kmh < 70) return; // la IA aguanta toques medianos (evita choques en cadena)
@@ -974,14 +1029,14 @@ class Race {
   bookkeeping(c, dt) {
     if (this.state === 'formation') { c.prevS = c.s; return; }
     const T = this.T, prev = c.prevS == null ? c.s : c.prevS;
-    if (c.fuelOut && !c.retired && !c.finished && c.speed < 3 && this.state === 'run') this.retire(c, 'Sin combustible');
+    if (c.fuelOut && !c.retired && !c.finished && c.speed < 3 && this.state === 'run' && !c.remote) this.retire(c, 'Sin combustible');
     // falla mecánica programada (rara)
-    if (c.failPlan && !c.failure && this.state === 'run' && this.time > c.failPlan.t && !c.finished) {
+    if (c.failPlan && !c.failure && this.state === 'run' && this.time > c.failPlan.t && !c.finished && !c.remote) {
       c.failure = c.failPlan.type; if (c.failure === 'gearbox') c.maxGear = 6;
       this.emit('failure', { car: c, type: c.failure });
     }
     // IA: modo de motor según combustible y pelea
-    if (!c.isPlayer && c.fuel != null && this.mode === 'race') {
+    if (!c.isPlayer && !c.remote && c.engOverride == null && c.fuel != null && this.mode === 'race') {
       const left = Math.max(0, this.laps - c.lap + 1 - c.s / T.L) * T.L * 0.00034;
       c.engMode = c.fuel < left * 1.03 ? 0 : (c.fuel > left * 1.09 && ((c.interval != null && c.interval < 0.8) || this.laps - c.lap < 2)) ? 2 : 1;
     }
@@ -993,12 +1048,14 @@ class Race {
       if (!o.retired && !o.pit && o.progress < c.progress + T.L && d < 150 && !c.pit) { c.blueIgnored++; this.emit('blueIgnored', { car: c, n: c.blueIgnored }); if (c.blueIgnored === 3) this.addPenalty(c, 5, 'ignorar banderas azules'); }
       c.blueCar = null;
     }
-    // cruce de línea
-    if (prev > T.L * 0.75 && c.s < T.L * 0.25) this.crossLine(c);
-    else if (prev < T.L * 0.25 && c.s > T.L * 0.75) { c.lap--; }
-    c.prevS = c.s;
-    c.progress = (c.lap - 1) * T.L + c.s;
-    if (c.lap === 0) c.progress = c.s - T.L;
+    // cruce de línea (los autos remotos traen la vuelta y el progreso por la red)
+    if (!c.remote) {
+      if (prev > T.L * 0.75 && c.s < T.L * 0.25) this.crossLine(c);
+      else if (prev < T.L * 0.25 && c.s > T.L * 0.75) { c.lap--; }
+      c.prevS = c.s;
+      c.progress = (c.lap - 1) * T.L + c.s;
+      if (c.lap === 0) c.progress = c.s - T.L;
+    }
     // sectores
     const sec = c.s < T.L / 3 ? 0 : c.s < 2 * T.L / 3 ? 1 : 2;
     if (sec !== c.sector && c.lap > 0 && this.state === 'run') {
@@ -1018,6 +1075,7 @@ class Race {
       c.gap = this.time - this.cpTimes.get(key); c.gapKey = key;
       const h = c.cpHist || (c.cpHist = new Map()); h.set(key, this.time); if (h.size > this.cpN * 2) h.delete(h.keys().next().value);
     }
+    if (c.remote) return;
     // DRS
     c.drsAvail = false;
     if (this.vsc) { c.drsOpen = false; }
@@ -1100,7 +1158,7 @@ class Race {
     }
   }
   retire(c, why) {
-    if (this.mode === 'race' && this.state === 'run' && !this.leaderDone) {
+    if (this.mode === 'race' && this.state === 'run' && !this.leaderDone && this.netRole !== 'client') {
       (this.retT = this.retT || []).push(this.time);
       const recent = this.retT.filter(t => this.time - t < 8).length, brutal = (this.bigCrashes || []).some(b => this.time - b.t < 8 && b.kmh > 210);
       if ((recent >= 2 || brutal) && !c.dsq) this.startRed(); else this.startVSC();
@@ -1113,6 +1171,7 @@ class Race {
     this.emit('retire', { car: c, why: c.retireReason });
   }
   startRed() {
+    if (this.netRole === 'client' && !this.netApplying) return;
     if (this.opts.vsc === false) return;
     if (this.vsc && this.vsc.red) return;
     const was = !!this.vsc;
@@ -1176,6 +1235,7 @@ class Race {
     if (g.progress - p.progress > 260) { g.progress = p.progress + 140; g.s = ((g.progress % T.L) + T.L) % T.L; } // no se escapa de la vista
   }
   startVSC() {
+    if (this.netRole === 'client' && !this.netApplying) return;
     if (this.opts.vsc === false) return;
     if (this.vsc && this.vsc.red) { this.vsc.until = Math.max(this.vsc.until, this.time + 15); return; }
     const scMode = this.opts.scMode === 'sc' && this.mode === 'race';
@@ -1192,7 +1252,7 @@ class Race {
     }
   }
   finish(c) {
-    if (this.laps >= 5 && this.wearMode !== 'off' && !this.hadRain && c.usedCompounds.size < 2 && !c.retired) {
+    if (this.laps >= 5 && this.wearMode !== 'off' && !this.hadRain && c.usedCompounds.size < 2 && !c.retired && !c.remote) {
       c.penalty += 30; this.verdict(c, 'pen', 'pen', '+30 s · no usó dos compuestos de neumáticos', { secs: 30 });
     }
     c.finished = true; c.finishTime = this.time - this.goT + c.penalty; c.finishRank = this.finishOrder.length; c.lapsDone = c.lap - 1;
@@ -1233,11 +1293,23 @@ class Race {
       }
     } else if (P.phase === 'stop') {
       P.stopT -= dt;
+      // pit stop interactivo: el jugador sale cuando se prende la luz verde (si acelera antes, suelta insegura)
+      const game = c.isPlayer && this.opts.pitGame && !P.dt && this.state === 'run' && !c.autopilot;
+      const thrIn = (c.input && c.input.thr) || 0;
+      if (game) {
+        if (thrIn < 0.2) P.armed = true;
+        if (P.armed && thrIn > 0.5 && P.stopT > 0.35 && !P.unsafe) { P.unsafe = true; P.stopT = 0; this.addPenalty(c, 5, 'suelta insegura del box'); this.emit('pitRelease', { car: c, unsafe: true }); }
+      }
       if (P.stopT <= 0 && P.dt) P.phase = 'out'; // stop & go: nadie toca el auto
+      else if (P.stopT <= 0 && P.serviced) {
+        const wait = -P.stopT;
+        if ((P.armed && thrIn > 0.5) || wait > 3) { P.phase = 'out'; this.emit('pitRelease', { car: c, react: wait, auto: wait > 3 }); }
+      }
       else if (P.stopT <= 0) {
+        P.serviced = true;
         c.tyre = P.comp; c.wear = 0; c.temp = COMPOUNDS[c.tyre].opt - 5; c.usedCompounds.add(c.tyre); c.blister = 0; c.flat = 0; c.blisterWarn = false; c.flatWarn = false; c.tw = c.tw.map(() => c.temp);
         c.wing = 0; c.rw = 0; c.susp = 0; c.punct = -1; c.wheelOff = [0, 0, 0, 0]; c.noseOff = false; c.podL = 0; c.podR = 0; c.fireUntil = 0; c.eng = Math.max(0, c.eng - 0.5); c.meatball = null; c.damage = Math.max(0, c.damage - 0.5); c.pits++; c.ers = Math.min(1, c.ers + 0.15);
-        P.phase = 'out';
+        if (!game || P.unsafe) P.phase = 'out';
       }
     }
     // posicionar el auto sobre el pit lane

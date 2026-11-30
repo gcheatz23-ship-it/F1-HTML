@@ -2,6 +2,47 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.4 — Online con amigos y mucho más
+
+### 🌐 Online con código de sala
+- **Crear sala y unirse con un código.** Desde **Online**, uno crea la sala y recibe un código; los demás lo ponen en **Unirse**.
+- **Hasta 8 jugadores**, con o sin autos de la IA. El host elige:
+  - Circuito, vueltas y clima.
+  - Largada: por clasificación simulada o al azar.
+  - Dificultad de la IA y daños.
+
+  Cada jugador elige su auto.
+- **Sin servidores pagos.** El que crea la sala hace de host desde su propio navegador, en el celular o en la compu: simula la IA, el clima, el semáforo, el Safety Car y las banderas. Cada jugador simula su propio auto, así el manejo no tiene demora, y manda su posición varias veces por segundo. Para que los jugadores se encuentren se usa el servicio gratuito de PeerJS; después, los datos van directo entre los dispositivos.
+- **Servidor local opcional** (carpeta `server/`): un programa que corrés en tu compu para jugar todo dentro de tu Wi-Fi, sin nada de internet. Con él, el código de la sala tiene 4 números.
+- **Resultados para todos**, con un resumen de quién le ganó a quién, y botón para volver a la sala y correr otra.
+- **Pausa online:** la carrera sigue para los demás y tu auto lo maneja la IA mientras estás en pausa. Si alguien se desconecta, su auto abandona.
+
+### Nuevo para jugar
+- **Largada con embrague:** durante el semáforo controlás las vueltas del motor con el acelerador y tenés que dejarlas en la zona verde. Según dónde estén al apagarse las luces, sale una largada perfecta, buena, con el motor ahogado o con las ruedas patinando. Se puede volver a la largada automática en **Ajustes**.
+- **Pit stop interactivo:** en el box esperás la luz verde y acelerás. El juego te dice tu tiempo de reacción. Si salís antes de la luz verde es **suelta insegura** (+5 s).
+- **Licencias de piloto:** 8 pruebas en tramos reales, como la frenada de Monza, las eses de Suzuka, la Piscina de Mónaco sin tocar el muro o Eau Rouge bajo la lluvia. Dan medalla de oro, plata o bronce, y las referencias se calculan con tu mismo auto. Con las 8 aprobadas sacás la Superlicencia y desbloqueás los **Prototipos del futuro** en la carrera de leyendas.
+- **Director de equipo:** no manejás. Dirigís a los dos pilotos de un equipo desde el muro:
+  - Cuándo paran y qué neumáticos ponen.
+  - Modo del motor de cada uno.
+  - Invertir o mantener posiciones.
+  - A cuál de los dos sigue la cámara.
+- **Carrera de atardecer a noche:** el horario nuevo **Atardecer → noche** arranca con el sol bajo y va oscureciendo durante la carrera. Al llegar la noche se prenden los reflectores y las luces de los edificios.
+
+### Para competir y seguir tu progreso
+- **Desafío por link:** desde la contrarreloj, **Desafiar a un amigo** arma un link para mandar por WhatsApp. Al abrirlo, tu amigo corre contra tu fantasma en las mismas condiciones, y si te gana se lo avisa.
+- **Telemetría:** en la pausa, **📈 Telemetría** muestra tres gráficos de tu última vuelta comparada con tu mejor vuelta:
+  - La velocidad en cada punto del circuito.
+  - Dónde ganaste o perdiste tiempo.
+  - Cuándo aceleraste y cuándo frenaste.
+- **44 logros**, desde "Bautismo de fuego" hasta "Hat-trick", "Desde el fondo" o "Ganale a tus amigos".
+- **Estadísticas:** carreras, victorias, podios, poles, vueltas rápidas, kilómetros, largadas perfectas, resultados por circuito, online y como director.
+
+### Celular
+- **Botones táctiles que se pueden mover y agrandar:** en **Ajustes → Mover y agrandar los botones táctiles**, arrastrás cada botón y elegís su tamaño.
+
+### Cambios
+- **Menú principal:** más compacto, con las opciones nuevas en dos columnas. Si no entra en la pantalla, se puede deslizar.
+
 ## v1.3 — Chequeo completo del juego
 
 ### Arreglos de jugabilidad
