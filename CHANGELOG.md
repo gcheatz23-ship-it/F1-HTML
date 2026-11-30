@@ -2,6 +2,114 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.4 — Online con amigos y mucho más
+
+### 🌐 Online con código de sala
+- **Crear sala y unirse con un código.** Desde **Online**, uno crea la sala y recibe un código; los demás lo ponen en **Unirse**.
+- **Hasta 8 jugadores**, con o sin autos de la IA. El host elige:
+  - Circuito, vueltas y clima.
+  - Largada: por clasificación simulada o al azar.
+  - Dificultad de la IA y daños.
+
+  Cada jugador elige su auto.
+- **Sin servidores pagos.** El que crea la sala hace de host desde su propio navegador, en el celular o en la compu: simula la IA, el clima, el semáforo, el Safety Car y las banderas. Cada jugador simula su propio auto, así el manejo no tiene demora, y manda su posición varias veces por segundo. Para que los jugadores se encuentren se usa el servicio gratuito de PeerJS; después, los datos van directo entre los dispositivos.
+- **Servidor local opcional** (carpeta `server/`): un programa que corrés en tu compu para jugar todo dentro de tu Wi-Fi, sin nada de internet. Con él, el código de la sala tiene 4 números.
+- **Resultados para todos**, con un resumen de quién le ganó a quién, y botón para volver a la sala y correr otra.
+- **Pausa online:** la carrera sigue para los demás y tu auto lo maneja la IA mientras estás en pausa. Si alguien se desconecta, su auto abandona.
+- **La pantalla no se apaga durante la carrera online** (si el celular del host se duerme, la carrera se congelaría para todos).
+- **Funciona aunque un celular vaya lento:** la simulación sigue el reloj real, así nadie corre en cámara lenta.
+
+### Nuevo para jugar
+- **Largada con embrague:** durante el semáforo controlás las vueltas del motor con el acelerador y tenés que dejarlas en la zona verde. Según dónde estén al apagarse las luces, sale una largada perfecta, buena, con el motor ahogado o con las ruedas patinando. Se puede volver a la largada automática en **Ajustes**.
+- **Pit stop interactivo:** en el box esperás la luz verde y acelerás. El juego te dice tu tiempo de reacción. Si salís antes de la luz verde es **suelta insegura** (+5 s).
+- **Licencias de piloto:** 8 pruebas en tramos reales, como la frenada de Monza, las eses de Suzuka, la Piscina de Mónaco sin tocar el muro o Eau Rouge bajo la lluvia. Dan medalla de oro, plata o bronce, y las referencias se calculan con tu mismo auto. Con las 8 aprobadas sacás la Superlicencia y desbloqueás los **Prototipos del futuro** en la carrera de leyendas.
+- **Director de equipo:** no manejás. Dirigís a los dos pilotos de un equipo desde el muro:
+  - Cuándo paran y qué neumáticos ponen.
+  - Modo del motor de cada uno.
+  - Invertir o mantener posiciones.
+  - A cuál de los dos sigue la cámara.
+- **Carrera de atardecer a noche:** el horario nuevo **Atardecer → noche** arranca con el sol bajo y va oscureciendo durante la carrera. Al llegar la noche se prenden los reflectores y las luces de los edificios.
+
+### Para competir y seguir tu progreso
+- **Desafío por link:** desde la contrarreloj, **Desafiar a un amigo** arma un link para mandar por WhatsApp. Al abrirlo, tu amigo corre contra tu fantasma en las mismas condiciones, y si te gana se lo avisa.
+- **Telemetría:** en la pausa, **📈 Telemetría** muestra tres gráficos de tu última vuelta comparada con tu mejor vuelta:
+  - La velocidad en cada punto del circuito.
+  - Dónde ganaste o perdiste tiempo.
+  - Cuándo aceleraste y cuándo frenaste.
+- **44 logros**, desde "Bautismo de fuego" hasta "Hat-trick", "Desde el fondo" o "Ganale a tus amigos".
+- **Estadísticas:** carreras, victorias, podios, poles, vueltas rápidas, kilómetros, largadas perfectas, resultados por circuito, online y como director.
+
+### Celular
+- **Botones táctiles que se pueden mover y agrandar:** en **Ajustes → Mover y agrandar los botones táctiles**, arrastrás cada botón y elegís su tamaño.
+
+### Cambios
+- **Menú principal:** más compacto, con las opciones nuevas en dos columnas. Si no entra en la pantalla, se puede deslizar.
+
+## v1.3 — Chequeo completo del juego
+
+### Arreglos de jugabilidad
+- **Largada con lluvia detrás del Safety Car:** los autos del fondo de la grilla quedaban quietos unos 30 segundos y, en pendiente (Spa), se iban para atrás. Cada auto esperaba a que el de adelante se alejara 16 metros, así que la fila arrancaba de a uno. Ahora la fila sale casi junta y los autos detenidos pisan el freno. Lo mismo pasaba, más leve, en la vuelta de formación.
+- **Clasificación simulada desbalanceada:** las diferencias entre autos eran 1,7 veces más grandes que en carrera. Con un auto de punta, la pole pedía una vuelta casi 4 segundos más rápida que lo que ese auto hace en pista; con uno del fondo se clasificaba demasiado adelante. Ahora usa las mismas diferencias que se ven en carrera.
+- **"Fallas mecánicas: No" no apagaba las roturas de la IA**, y "Frecuentes" no las aumentaba. Ahora "No" las apaga y "Frecuentes" las multiplica por 2,5.
+- **Vueltas borradas que contaban como mejor vuelta:** en clasificación y contrarreloj, una vuelta anulada por límites de pista aparecía como "Mejor". Ahora no cuenta.
+- **Volver a la pista con R** en clasificación y contrarreloj ahora anula la vuelta. Antes servía para cortar camino.
+
+### Arreglos de modos de juego
+- **Fin de semana completo:** tocar **Abandonar sesión** en las prácticas o en una Q salteaba toda la clasificación y la sprint, y te mandaba a la carrera con una grilla inventada. Ahora termina solo esa sesión y pasa a la siguiente.
+- **Modo carrera mezclado con otros modos:** si dejabas un fin de semana o un desafío a medias y entrabas al modo carrera, la clasificación seguía el flujo de Q1/Q2/Q3 de ese fin de semana, se aplicaba el bonus de las prácticas y el desafío se evaluaba en la carrera del campeonato.
+- **Modo carrera trabado al final de la temporada:** si tu equipo no te renovaba y nadie te hacía una oferta, no quedaba ningún botón habilitado y la partida no podía seguir. Ahora el equipo te da una última oportunidad: 1 año con sueldo reducido.
+- **Desafíos semanales:**
+  - Después de tocar **Jugar** se podían cambiar vueltas, largada o clima en la configuración. Ahora las condiciones del desafío quedan fijas.
+  - El cartel decía que se renuevan el lunes, pero cambiaban el sábado. Ahora cambian el lunes.
+  - La **Revancha** de un desafío no cumplido no contaba. Ahora sí.
+  - La fecha sale en formato argentino.
+
+### Arreglos visuales
+- **Podio:** el cartel con los nombres tapaba la cabeza del ganador. La cámara ahora encuadra más abajo y el cartel es más compacto, sobre todo en el celular.
+- **Tabla de posiciones:** a veces mostraba "—" en vez de la diferencia con el auto de adelante (en un 6% de los casos). Ahora la diferencia se mide en el mismo punto del circuito para los dos autos. La radio del ingeniero usa el mismo cálculo.
+- **Repeticiones y álbum de podios:** si el navegador no respondía al pedir lo guardado (modo privado de Safari), quedaban en "Cargando…" para siempre. Ahora, a los 4 segundos, muestran la lista vacía.
+
+### Cómo se probó
+- **Simulación:** las 26 pistas en seco y 10 con tormenta (Mónaco, Singapur, Spa, Interlagos, Suzuka, Madrid, Bakú, Las Vegas, Canadá y Buenos Aires), sin valores rotos ni autos trabados.
+- **Navegador:** se recorrieron todos los modos y no hubo errores de JavaScript.
+  - Los menús.
+  - 6 carreras rápidas con distintos climas.
+  - La carrera de leyendas.
+  - El fin de semana completo con sprint.
+  - Los 12 escenarios.
+  - La contrarreloj y el entrenamiento.
+  - El modo carrera de piloto (temporada completa hasta el mercado de pases) y el de escudería.
+  - Los desafíos.
+  - La pausa, el modo foto y la repetición.
+- **Análisis del código:** se revisó con un analizador estático (variables sin definir y código que nunca se ejecuta).
+- **Celulares:** se repitió el escaneo de 12 tamaños de celular y siguen las 84 de 84 pantallas sin superposiciones.
+- **Pruebas puntuales de los arreglos:** fin de temporada sin ofertas, condiciones fijas de los desafíos, podio en escritorio y en celular, fallas mecánicas con las tres opciones, diferencias de la tabla y largada con Safety Car en Spa y Mónaco.
+
+## v1.2 — Pantalla completa y escaneo de celulares
+
+### Arreglos
+- **El botón "Pantalla completa" no hacía nada en el iPhone.** Safari en el iPhone no permite poner una página web en pantalla completa.
+  - En el iPhone, el botón ahora explica el único método que funciona: **Compartir → Agregar a pantalla de inicio** y abrir el juego desde ese ícono.
+  - En Android y iPad usa la pantalla completa del navegador, y tocándolo de nuevo se sale.
+  - Si el juego ya está abierto como app, el botón no aparece.
+- **Se agregó lo necesario para instalarlo como app:** el manifiesto web (`manifest.webmanifest`) y los íconos. Desde la pantalla de inicio se abre ocupando toda la pantalla, en horizontal y sin las barras de Safari o Chrome.
+- **Superposiciones en celulares chicos o angostos**, encontradas con el escaneo:
+  - En celulares de hasta 760 px de ancho, la fila de botones táctiles chocaba con el tiempo de vuelta y la radio. Ahora empieza después del tiempo, con botones un poco más chicos.
+  - Con Safety Car o VSC, el cartel tapaba la radio y las preguntas de estrategia. Ahora esas dos bajan debajo del cartel.
+  - La pregunta de estrategia y la radio repetían el mismo texto y se encimaban. Mientras la pregunta está abierta, la radio se oculta.
+  - En pantallas de hasta 320 px de alto, los avisos de los comisarios tocaban el pedal de acelerar. Ahora pedales, tablero y avisos son más chicos.
+  - La etiqueta de penalización se metía debajo del tiempo de vuelta. Ahora está más abajo y más angosta.
+  - El aviso "Tocá la pantalla para activar el sonido" tapaba botones del menú, de la configuración y de los resultados. En pantallas táctiles ya no aparece: el primer toque activa el sonido igual.
+  - En pantallas muy bajas, el botón de pantalla completa del menú quedaba fuera de la pantalla.
+
+### Cómo se probó
+El escaneo automático recorre 12 tamaños de celular en horizontal:
+- iPhone SE, iPhone 13 mini, iPhone 16 y iPhone 16 Pro Max, cada uno con las barras de Safari y como app.
+- Android chico, Android con barras de Chrome y Android grande.
+- Un celular muy chico de 568×280.
+
+En cada uno revisa el menú, la configuración de la carrera, la carrera (con radio, comisarios, bandera y comentarista a la vez), la carrera con pregunta de estrategia, Safety Car y gráfico de TV al mismo tiempo, la pausa, el podio y los resultados. Resultado: **84 de 84 pantallas sin superposiciones ni elementos fuera de pantalla.**
+
 ## v1.1 — Celular en horizontal
 
 ### Arreglos

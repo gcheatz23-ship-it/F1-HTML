@@ -118,6 +118,8 @@ const ERAS = {
   '60s': { name: 'Leyendas de los 60', perf: { aero: 0.32, power: 0.8, grip: 0.87 }, lapK: 1.42 },
   '80s': { name: 'Turbo de los 80', perf: { aero: 0.75, power: 1.12, grip: 0.9 }, lapK: 1.21 },
   '90s': { name: 'V10 de los 90', perf: { aero: 0.88, power: 0.97, grip: 0.9 }, lapK: 1.17 },
+  // se desbloquea con la Superlicencia: los autos actuales, pero más livianos y con más carga
+  proto: { name: 'Prototipos del futuro', perf: { aero: 1.1, power: 1.08, grip: 1.06 }, lapK: 0.92 },
 };
 function eraField(era, playerDrv, playerTeamIdx) {
   const teams = ERA_TEAMS.map(([id, name, short, c1, c2, c3], k) => ({ id: era + '_' + id, era, name, short, c1, c2, c3, perf: 92 - k * 1.6 + ((k * 7) % 3), pe: null, pa: null, pc: null, reliability: 0.75, pitCrew: 0.5 }));

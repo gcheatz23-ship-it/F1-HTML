@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>F1 – Gran Premio 3D · Edición Definitiva</title>
+<!-- al agregarlo a la pantalla de inicio se abre como app, a pantalla completa (sin las barras de Safari) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GP 3D">
+<meta name="theme-color" content="#07080c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700;1,900&display=swap" rel="stylesheet">
 <style>
@@ -41,6 +49,9 @@
 
 <!-- ======================= HUD ======================= -->
 <div id="hud" class="hidden">
+  <div id="launch" class="hidden"><div class="lm-t">EMBRAGUE</div><div class="lm-bar"><div class="lm-zone"></div><div class="lm-fill"></div></div><div class="lm-h">Acelerá y mantené las vueltas en la zona verde</div></div>
+  <div id="dirpanel" class="hidden"></div>
+  <div id="pitgame" class="hidden"><div class="pg-t">🔴 Esperá la luz verde…</div><div class="pg-bar"><i></i></div></div>
   <div id="h-top">
     <div id="h-pos"><span id="h-posn">P1</span><small id="h-posof">/20</small></div>
     <div id="h-lapbox">
@@ -112,14 +123,27 @@
       <nav class="mainnav">
         <button data-go="quick" class="big">🏁 Carrera rápida <small>Elegí piloto, circuito, clima y largá</small></button>
         <button data-go="career" class="big">🏆 Modo carrera <small>Como piloto o como dueño de escudería</small></button>
-        <button data-go="tt" class="big">⏱️ Contrarreloj <small>Vuelta perfecta contra tu fantasma</small></button>
-        <div class="row2"><button data-go="scenarios">📜 Escenarios</button><button data-go="training">🎓 Entrenamiento de frenada</button></div>
-        <div class="row2"><button data-go="challenges">🎯 Desafíos</button><button data-go="garage">🎨 Mi auto</button></div>
+        <button data-go="online" class="big">🌐 Online <small>Jugá con amigos con un código de sala</small></button>
+        <div class="row2"><button data-go="tt">⏱️ Contrarreloj</button><button data-go="director">🎧 Director de equipo</button></div>
+        <div class="row2"><button data-go="lic">🪪 Licencias</button><button data-go="scenarios">📜 Escenarios</button></div>
+        <div class="row2"><button data-go="training">🎓 Entrenamiento</button><button data-go="challenges">🎯 Desafíos</button></div>
+        <div class="row2"><button data-go="garage">🎨 Mi auto</button><button data-go="ach">🏅 Logros</button></div>
         <div class="row2"><button data-go="replays">🎬 Repeticiones</button><button data-go="album">📷 Álbum</button></div>
         <div class="row2"><button data-go="settings">⚙️ Ajustes</button><button data-go="controls">🎮 Controles</button></div>
         <button id="fs-btn" class="hidden">⛶ Pantalla completa</button>
       </nav>
       <div class="foot">26 circuitos con trazado real · datos de pistas: bacinger/f1-circuits (MIT) · juego no oficial, sin relación con Formula 1</div>
+    </div>
+  </section>
+
+  <section id="s-lic" class="screen hidden"><div class="panel wide"><header><button class="back">←</button><h2>🪪 Licencias</h2></header><div id="lic-body"></div></div></section>
+  <section id="s-ach" class="screen hidden"><div class="panel wide"><header><button class="back">←</button><h2>🏅 Logros y estadísticas</h2></header><div id="ach-body"></div></div></section>
+
+  <!-- Online: salas con código -->
+  <section id="s-online" class="screen hidden">
+    <div class="panel wide">
+      <header><button class="back">←</button><h2>🌐 Online</h2></header>
+      <div id="online-body"></div>
     </div>
   </section>
 
@@ -189,6 +213,7 @@
         <button id="p-resume" class="cta">Continuar</button>
         <button id="p-replay">🎬 Repetición instantánea</button>
         <button id="p-photo">📷 Modo foto</button>
+        <button id="p-tel">📈 Telemetría</button>
         <button id="p-restart">Reiniciar sesión</button>
         <button id="p-settings">Ajustes</button>
         <button id="p-quit">Abandonar sesión</button>

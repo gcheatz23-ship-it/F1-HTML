@@ -1,0 +1,19 @@
+{
+  "name": "f1-gran-premio-servidor-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor local para jugar online a F1 - Gran Premio 3D dentro de tu red, sin servicios externos",
+  "main": "servidor.js",
+  "scripts": {
+    "start": "node servidor.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "4.22.2",
+    "peer": "1.0.2",
+    "peerjs": "1.5.4"
+  },
+  "overrides": {
+    "qs": "6.17.1"
+  }
+}

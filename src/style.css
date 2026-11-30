@@ -233,11 +233,11 @@ body.touch #h-cam{display:none}
 #bolt{position:fixed;inset:0;background:#e8eeff;pointer-events:none;opacity:0;z-index:3;mix-blend-mode:screen}
 body.touch #mirror{display:none!important}
 body.mirror-on #vsc{top:118px}
-#podium-txt{position:fixed;top:7%;left:50%;transform:translateX(-50%);z-index:8;text-align:center;font-weight:900;font-style:italic;text-shadow:0 3px 18px rgba(0,0,0,.7);pointer-events:none}
+#podium-txt{position:fixed;top:3%;left:50%;transform:translateX(-50%);z-index:8;text-align:center;font-weight:900;font-style:italic;text-shadow:0 3px 18px rgba(0,0,0,.7);pointer-events:none}
 #podium-txt small{display:block;font-size:14px;font-weight:600;font-style:normal;opacity:.8}
-#podium-txt .podium{background:rgba(10,12,18,.72);padding:14px 26px;border-radius:14px;border:1px solid rgba(255,212,0,.4)}
-#podium-txt .pod{display:flex;gap:26px;align-items:flex-end;justify-content:center;margin:8px 0;font-size:24px}
-#podium-txt .pod b{font-size:36px;color:#ffd400}
+#podium-txt .podium{background:rgba(10,12,18,.66);padding:10px 22px;border-radius:14px;border:1px solid rgba(255,212,0,.4)}
+#podium-txt .pod{display:flex;gap:26px;align-items:flex-end;justify-content:center;margin:6px 0;font-size:21px}
+#podium-txt .pod b{font-size:31px;color:#ffd400}
 #podium-txt .pod span{opacity:.9}
 body.mirror-on #ticker{top:170px}
 #stewards{position:absolute;right:14px;top:252px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;z-index:2;max-width:46vw}
@@ -440,3 +440,133 @@ body.touch #comm.on{transform:translateX(-50%)}
   body.touch #t-slide .hint{padding:14px 18px;font-size:11px;left:12px;bottom:12px}
 }
 @media (max-height:500px){ #snd{top:auto!important;bottom:84px!important;font-size:12px!important;padding:5px 12px!important} }
+/* v1.2: escaneo de celulares — arreglos de superposiciones */
+/* el aviso de sonido no hace falta en pantallas táctiles: el primer toque ya activa el audio (y tapaba botones) */
+body.touch #snd{display:none!important}
+/* la pregunta de estrategia repite el texto de la radio: mientras está abierta, la radio se oculta */
+#prompt:not(.hidden) ~ #h-radio{display:none!important}
+/* celulares angostos (≤760 px de ancho) en horizontal: la fila de botones no choca con el tiempo ni con el minimapa */
+@media (max-height:500px) and (max-width:760px){
+  body.touch #h-top{transform:scale(.5)}
+  body.touch #penalty-tag{top:44px}
+  body.touch #tower{top:58px;transform:scale(.5)}
+  body.touch #touch .ttop{left:184px;transform:none;gap:3px}
+  body.touch #touch .ttop button,body.touch #t-pause{width:36px;height:30px;font-size:10px}
+  body.touch #minimap{width:76px;height:76px}
+  body.touch #h-radio,body.touch #vsc,body.touch #ticker,body.touch #prompt{left:calc(184px + 135px)}
+}
+/* pantallas muy bajas (≤320 px de alto): pedales y avisos más chicos para que no se toquen */
+@media (max-height:320px){
+  body.touch #touch .tr #t-brake{width:70px;height:70px;font-size:12px}
+  body.touch #touch .tr #t-gas{width:78px;height:92px;font-size:12px}
+  body.touch #flag-hud{top:88px;transform:scale(.52)}
+  body.touch #stewards{top:106px;transform:scale(.52)}
+  body.touch #tvg{top:132px;transform:scale(.5)}
+  body.touch #dash{transform:translateX(-50%) scale(.45)}
+  body.touch #t-slide .hint{padding:10px 14px;font-size:10px}
+}
+/* menú en pantallas muy bajas: botón de pantalla completa en la grilla y todo más compacto */
+@media (max-height:330px) and (min-aspect-ratio:4/3){
+  #s-menu .mainnav button{padding:5px 8px;font-size:13px}
+  #s-menu .mainnav button.big{padding:5px 10px;font-size:15px}
+  #s-menu #fs-btn{grid-column:1/-1}
+  #s-menu .mainnav{gap:4px}
+}
+/* v1.2: separaciones finas que encontró el escaneo */
+@media (max-height:500px){
+  body.touch #penalty-tag{top:56px}
+  body.touch #tower{top:74px}
+  /* si hay Safety Car / VSC, la radio y la pregunta de estrategia bajan debajo del cartel */
+  body.touch #vsc:not(.hidden) ~ #prompt,body.touch #vsc:not(.hidden) ~ #h-radio{top:76px}
+  body.touch #ticker{top:auto;bottom:122px}
+}
+@media (max-height:500px) and (max-width:760px){
+  body.touch #penalty-tag{top:48px}
+  body.touch #tower{top:64px}
+}
+/* v1.2: últimos ajustes del escaneo */
+@media (max-height:500px){
+  body.touch #penalty-tag{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px}
+  body.touch #vsc:not(.hidden) ~ #prompt,body.touch #vsc:not(.hidden) ~ #h-radio{top:86px}
+  body.touch #prompt{max-width:56vw}
+  body.touch #stewards{max-width:44vw}
+}
+@media (max-height:500px) and (max-width:760px){
+  body.touch #h-radio{max-width:34vw}
+}
+@media (max-height:500px){ body.touch #vsc{transform:translateX(-50%) scale(.6);white-space:nowrap} }
+/* v1.3: cartel del podio compacto en celulares (tapaba al ganador) */
+@media (max-height:500px){
+  #podium-txt{top:2%;width:max-content;max-width:94vw}
+  #podium-txt .podium{padding:5px 14px;border-radius:10px}
+  #podium-txt .pod{gap:14px;margin:3px 0;font-size:14px}
+  #podium-txt .pod b{font-size:20px}
+  #podium-txt small{font-size:10.5px}
+  #podium-txt .podium>div:first-child{font-size:13px!important;letter-spacing:1px!important}
+}
+/* v1.4: online */
+.txt{background:#0d1017;border:1px solid #2a2f3a;color:#fff;border-radius:8px;padding:9px 11px;font:inherit;font-size:15px;width:100%;box-sizing:border-box}
+.txt.code{font-size:28px;letter-spacing:8px;text-align:center;font-weight:900;font-family:ui-monospace,Menlo,monospace}
+.on-code{font-size:46px;font-weight:900;letter-spacing:10px;color:#ffd400;font-family:ui-monospace,Menlo,monospace;margin:4px 0 8px;user-select:all}
+.on-status{margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.06)}
+.on-players{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.on-pl{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(255,255,255,.05);border-radius:8px}
+.on-pl .tb{width:6px;height:18px;border-radius:2px;display:inline-block}
+.opt>label{display:block;font-size:13px;opacity:.75;margin:8px 0 4px}
+@media (max-height:500px){.on-code{font-size:32px;letter-spacing:6px}.txt.code{font-size:22px}}
+/* v1.4: largada con embrague y pit stop interactivo */
+#launch{position:absolute;right:calc(var(--sr,0px) + 300px);bottom:calc(var(--sb,0px) + 30px);z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(10,12,18,.72);padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);pointer-events:none}
+#launch .lm-t{font-weight:900;font-style:italic;font-size:13px;letter-spacing:1.5px}
+#launch .lm-bar{position:relative;width:34px;height:150px;background:#1b1f29;border-radius:8px;overflow:hidden}
+#launch .lm-zone{position:absolute;left:0;right:0;bottom:60%;height:18%;background:rgba(34,197,94,.35);border-top:2px solid #22c55e;border-bottom:2px solid #22c55e}
+#launch .lm-fill{position:absolute;left:6px;right:6px;bottom:0;height:0;border-radius:4px;background:#60a5fa;opacity:.9}
+#launch .lm-h{font-size:11px;max-width:120px;text-align:center;opacity:.85}
+#pitgame{position:absolute;left:50%;top:30%;transform:translateX(-50%);z-index:7;background:rgba(10,12,18,.8);padding:12px 18px;border-radius:12px;border:2px solid #ef4444;text-align:center;pointer-events:none;min-width:260px}
+#pitgame.go{border-color:#22c55e;box-shadow:0 0 24px rgba(34,197,94,.5)}
+#pitgame .pg-t{font-weight:900;font-size:18px;margin-bottom:8px}
+#pitgame .pg-bar{height:8px;background:#1b1f29;border-radius:4px;overflow:hidden}
+#pitgame .pg-bar i{display:block;height:100%;width:0;background:#ef4444}
+#pitgame.go .pg-bar i{background:#22c55e}
+@media (max-height:500px){#launch{right:auto;left:50%;bottom:auto;top:30%;transform:translateX(-50%) scale(.7);transform-origin:top center}#pitgame{top:42%;min-width:200px;padding:8px 12px}#pitgame .pg-t{font-size:15px}}
+/* v1.4: logros, licencias, director, telemetría, editor táctil */
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin-bottom:10px}
+.st-grid>div{background:rgba(255,255,255,.05);border-radius:8px;padding:8px 10px}
+.st-grid b{display:block;font-size:22px;font-weight:900}.st-grid b small{font-size:12px;opacity:.6;font-weight:600}
+.st-grid span{font-size:12px;opacity:.7}
+table.std.small td,table.std.small th{padding:4px 6px;font-size:13px}
+.ach-bar{height:8px;background:#1b1f29;border-radius:4px;overflow:hidden;margin-bottom:10px}.ach-bar i{display:block;height:100%;background:linear-gradient(90deg,#eab308,#22c55e)}
+.ach-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:55vh;overflow:auto}
+.ach{display:flex;gap:8px;align-items:center;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.04);opacity:.5}
+.ach.on{opacity:1;background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.35)}
+.ach .ai{font-size:22px;width:28px;text-align:center}.ach b{display:block;font-size:13px}.ach small{font-size:11.5px;opacity:.75}
+.lic-list{display:flex;flex-direction:column;gap:8px}.lic{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;background:rgba(255,255,255,.04)}
+.lic .lf{font-size:22px}.lic .grow{flex:1}.lic .mut{font-size:12px}
+#dirpanel{position:absolute;left:12px;bottom:calc(var(--sb,0px) + 14px);z-index:7;display:flex;flex-direction:column;gap:8px;width:330px;max-width:46vw}
+.dp-car{background:rgba(10,12,18,.82);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px}
+.dp-car.follow{border-color:#ffd400}
+.dp-h{display:flex;align-items:center;gap:6px;font-size:15px}.dp-h .tb{width:6px;height:18px;border-radius:2px;display:inline-block}.dp-pos{margin-left:auto;font-weight:900;color:#ffd400}
+.dp-info{font-size:12px;opacity:.85;margin:3px 0 6px}
+.dp-btns,.dp-team{display:flex;gap:5px;flex-wrap:wrap}.dp-btns button,.dp-team button{padding:5px 8px;font-size:12.5px;min-height:0}
+.dp-btns button.on{background:#ca8a04;color:#000}
+.dp-team{background:rgba(10,12,18,.82);border-radius:10px;padding:6px}
+body.director #touch .tr,body.director #touch .tl,body.director #t-slide,body.director #t-tiltinfo,body.director #dash .ped{display:none!important}
+.panel.tel{max-width:1040px}.panel.tel canvas{width:100%;height:auto;border-radius:8px;background:#0d1017}
+#hud.tedit>*:not(#touch){display:none!important}
+#hud.tedit{background:rgba(0,0,0,.35)}
+.te-edit{outline:2px dashed rgba(255,212,0,.7);outline-offset:3px;touch-action:none;cursor:move}
+.te-sel{outline:3px solid #ffd400}
+#tedit-bar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:60;background:rgba(10,12,18,.92);border:1px solid #333;border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94vw}
+#tedit-bar b{font-size:13px}#tedit-bar input{width:140px}
+@media (max-height:500px){#dirpanel{width:280px;left:8px;bottom:8px;gap:5px;transform:scale(.85);transform-origin:bottom left}.ach-list{max-height:none}}
+/* v1.4: menú con más opciones: más compacto y siempre se puede deslizar */
+#s-menu{overflow-y:auto}
+#s-menu .menu-wrap{max-height:none}
+@media (min-height:501px){.mainnav{gap:7px}.mainnav button.big{padding:10px 16px;font-size:20px}.mainnav .row2 button{padding:8px 10px}}
+@media (min-height:501px) and (max-height:820px){.mainnav button.big small{display:inline;margin-left:8px;font-size:12px}#s-menu .logo .f1{font-size:72px}}
+@media (max-height:330px){#s-menu .mainnav button{padding:4px 8px;font-size:12.5px}#s-menu .mainnav button.big{font-size:14px}#s-menu .mainnav{gap:4px}}
+/* director: en el celular el panel va abajo a la derecha (los pedales no se usan); en compu, la tabla compacta */
+@media (max-height:500px){body.director #dirpanel{left:auto;right:8px;bottom:6px;transform:scale(.8);transform-origin:bottom right}}
+@media (max-height:420px){#s-menu .mainnav button.big small{display:none}#s-menu .mainnav button.big{padding:6px 12px}}
+body.director #t-drs,body.director #t-ers,body.director #t-ersm,body.director #t-box,body.director #t-comp{display:none!important}
+@media (max-height:420px) and (min-aspect-ratio:4/3){#s-menu .mainnav button.big:first-child{grid-column:auto}#s-menu #fs-btn{grid-column:auto}}
+@media (max-height:330px){#launch{top:22%}}
