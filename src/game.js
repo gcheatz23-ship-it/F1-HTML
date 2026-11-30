@@ -575,6 +575,14 @@ $('#setup-go').onclick = () => {
   // carrera de leyendas: autos y pilotos ficticios de otra época (vos manejás con tu piloto)
   if (QS.era && QS.era !== 'modern' && APP.setupMode !== 'tt') { const f = eraField(QS.era, cfg.drivers.find(d => d.id === drv.id), TEAMS.findIndex(t => t.id === drv.team)); cfg.teams = f.teams; cfg.drivers = f.drivers; cfg.era = QS.era; }
   if (APP.challengeNext) { APP.challenge = APP.challengeNext; APP.challengeNext = null; } else APP.challenge = null;
+  APP.challengeRetry = null;
+  if (APP.challenge && APP.setupMode === 'race') {
+    // las condiciones del desafío no se pueden cambiar en la pantalla de configuración
+    const C = APP.challenge.C; Object.assign(cfg, { track: APP.challenge.track, laps: C.laps, weather: C.weather, tod: C.tod || 'auto' });
+    QS.grid = C.grid; QS.era = C.era || 'modern';
+    if (C.driver && C.driver !== cfg.playerId) { cfg.playerId = C.driver; }
+    if (C.era && C.era !== 'modern') { const f = eraField(C.era, cfg.drivers.find(d => d.id === cfg.playerId), TEAMS.findIndex(t => t.id === DRIVERS.find(d => d.id === cfg.playerId).team)); cfg.teams = f.teams; cfg.drivers = f.drivers; cfg.era = C.era; } else { delete cfg.era; cfg.teams = TEAMS.map(t => Object.assign({}, t, { reliability: 0.8, pitCrew: 0.4 + (t.perf - 78) / 40 })); cfg.drivers = DRIVERS.map(d => Object.assign({}, d)); }
+  }
   APP.weekend = null;
   if (APP.setupMode === 'tt') { cfg.mode = 'tt'; startSession(cfg); }
   else if (APP.setupMode === 'train') { cfg.mode = 'tt'; cfg.training = true; startSession(cfg); }
@@ -591,16 +599,22 @@ function simQualiTimes(cfg, T, race) {
   const diff = DIFF[cfg.diff] || 0.95;
   const [rain] = weatherVals(cfg.weather);
   const rng = Math.random;
-  return cfg.drivers.filter(d => d.team).map(d => {
+  const k = (1 + rain * 0.14) * (cfg.era && ERAS[cfg.era] ? ERAS[cfg.era].lapK : 1);
+  const raw = cfg.drivers.filter(d => d.team).map(d => {
     const tm = cfg.teams.find(t => t.id === d.team);
     const sk = driverSkillF(diff, d.skill);
     const p = teamPerf(tm); const pf = (p.power - 1) * 0.35 + (p.aero - 1) * 0.3 + (p.grip - 1) * 0.6;
-    const t = T.refLap * 0.99 / sk * (1 - pf) * (1 + rain * 0.14) * (cfg.era && ERAS[cfg.era] ? ERAS[cfg.era].lapK : 1) + rng() * 0.45 * (1.2 - d.cons);
-    return { id: d.id, t };
-  }).sort((a, b) => a.t - b.t);
+    return { d, t: T.refLap * 0.99 / sk * (1 - pf) };
+  });
+  // las diferencias entre autos son las que se ven en carrera (antes eran ~1,7 veces más grandes:
+  // la pole era casi imposible con un auto de punta y con uno del fondo se clasificaba demasiado adelante)
+  const med = raw.map(x => x.t).sort((a, b) => a - b)[raw.length >> 1] || T.refLap;
+  return raw.map(({ d, t }) => ({ id: d.id, t: (med + (t - med) * 0.6) * k + rng() * 0.45 * (1.2 - d.cons) })).sort((a, b) => a.t - b.t);
 }
 function startSession(cfg) {
   const td = TRACKS.find(t => t.id === cfg.track);
+  // el modo carrera no hereda un fin de semana o un desafío que quedó a medias en otro modo
+  if (cfg.kind === 'career' || cfg.kind === 'scenario') { if (cfg.kind === 'career') APP.weekend = null; APP.challenge = null; APP.challengeNext = null; APP.challengeRetry = null; }
   APP.state = 'loading'; show(null); $('#hud').classList.add('hidden');
   withLoader(td.gp, [
     ['Cargando ' + td.name + '…', () => { getTrack(cfg.track); }],
@@ -687,7 +701,7 @@ function startSessionNow(cfg) {
   if (cfg.kind === 'scenario') setupScenario(race, cfg);
   if (cfg.training) setupTraining(race);
 }
-function restartSession() { const cfg = APP.cfg; if (cfg) { cfg.gridOrder = cfg.gridOrderOriginal || cfg.gridOrder; startSession(cfg); } }
+function restartSession() { const cfg = APP.cfg; if (cfg) { if (APP.challengeRetry && cfg.kind === 'quick') { APP.challenge = APP.challengeRetry; APP.challengeRetry = null; } cfg.gridOrder = cfg.gridOrderOriginal || cfg.gridOrder; startSession(cfg); } }
 
 /* ---------------- FANTASMA (contrarreloj) ---------------- */
 function setupGhost(car) {
@@ -736,7 +750,7 @@ function resetPlayer() {
   const r = APP.race; if (!r || !r.player || r.player.pit) return;
   const p = r.player;
   if (p.speed > 6) { toast('Frená para volver a la pista (R)'); return; }
-  r.resetPlayer(p); toast('↺ De vuelta en la pista');
+  r.resetPlayer(p); toast(r.mode !== 'race' && p.lap >= 1 ? '↺ De vuelta en la pista · esta vuelta no cuenta' : '↺ De vuelta en la pista');
 }
 function cycleCam() { const i = CAM_MODES.indexOf(CAM.mode); CAM.mode = CAM_MODES[(i + 1) % CAM_MODES.length]; CAM.init = false; const el = $('#h-cam'); el.textContent = '🎥 ' + CAM_NAMES[CAM.mode]; el.style.opacity = 1; clearTimeout(el.h); el.h = setTimeout(() => el.style.opacity = 0, 1500); }
 function togglePause() {
@@ -754,7 +768,8 @@ $('#p-quit').onclick = () => {
     // abandonar en carrera de campeonato = abandono
     r.player.retired = true; r.player.retireReason = 'Abandonó';
     APP.state = 'race'; show(null); APP.simRest = true;
-  } else if (r && r.mode === 'quali' && APP.cfg.next === 'race') { APP.state = 'race'; show(null); endQuali(true); }
+  } else if (r && r.mode === 'quali' && APP.weekend && (APP.cfg.practice || /^q[123]$/.test(APP.weekend.stage))) { APP.state = 'race'; show(null); showQualiResults(); } // fin de semana: termina solo esta sesión (antes salteaba Q1-Q3 y la sprint)
+  else if (r && r.mode === 'quali' && APP.cfg.next === 'race') { APP.state = 'race'; show(null); endQuali(true); }
   else goMenu();
 };
 
@@ -1023,8 +1038,8 @@ function engineerLapRadio(race) {
   }
   if (lapsLeft === 1) return;
   if ((p.lap % 2 === 0) && ahead && ahead.gap != null && p.gap != null) {
-    const ga = (p.gap - ahead.gap);
-    if (ga > 0 && ga < 30) radio(`Gap a ${ahead.driver.short}: ${ga.toFixed(1)} segundos.${behind && behind.gap - p.gap < 1.5 ? ` ${behind.driver.short} está a ${(behind.gap - p.gap).toFixed(1)} atrás, cuidado.` : ''}`);
+    const ga = race.intervalTo(p, ahead), gb = behind ? race.intervalTo(behind, p) : NaN;
+    if (ga > 0 && ga < 30) radio(`Gap a ${ahead.driver.short}: ${ga.toFixed(1)} segundos.${gb < 1.5 ? ` ${behind.driver.short} está a ${(gb).toFixed(1)} atrás, cuidado.` : ''}`);
   } else if (p.lap === 2) radio(`Buen arranque. Estás P${p.pos}. Mantené el ritmo.`);
 }
 function onPlayerFinish(race) {
@@ -1228,7 +1243,7 @@ function updateHUD(race, dt) {
       else if (race.state !== 'run') g = '';
       else if (k === 0) g = c.finished ? '🏁' : 'Líder';
       else if (leader && leader.progress - c.progress > race.T.L && !c.finished) g = '+' + Math.floor((leader.progress - c.progress) / race.T.L) + 'V';
-      else { const prev = o[k - 1]; const iv = (c.gap || 0) - (prev.gap || 0); g = c.finished ? '🏁' : (fin(iv) && iv >= 0 ? '+' + iv.toFixed(1) : '—'); }
+      else { const prev = o[k - 1]; const iv = race.intervalTo(c, prev); g = c.finished ? '🏁' : (fin(iv) && iv >= 0 ? '+' + iv.toFixed(1) : '—'); }
       const near = Math.abs(k + 1 - p.pos) <= 2 || k < 3;
       html += `<div class="r${c.isPlayer ? ' me' : ''}${c.retired ? ' out' : ''}${near ? ' near' : ''}"><span class="p">${k + 1}</span><span class="c" style="background:${c.team.c1}"></span><span>${c.driver.short.slice(0, 3).toUpperCase()}</span><span class="g">${c.pit ? '<span class="pit">PIT</span>' : g}</span><span class="t" style="color:${COMPOUNDS[c.tyre].color}">${c.tyre}</span></div>`;
     });
@@ -2006,7 +2021,9 @@ function hubSeasonEnd(body, S, me, team) {
   if (S.type === 'driver') {
     html += `<h3>Mercado de pilotos</h3>`;
     const canStay = !(S.preOffer && S.preOffer.signed) && (S.contract > 0 || S.rep >= ((team.rep || 60) - 30));
-    html += `<div class="offer"><div class="bar" style="background:${team.c1}"></div><div class="grow"><b>Seguir en ${team.name}</b><div class="mut">${S.preOffer && S.preOffer.signed ? 'Ya firmaste con otro equipo para la próxima temporada' : S.contract > 0 ? `Contrato vigente (${S.contract} año/s)` : canStay ? 'Te ofrecen renovar 2 años' : 'No te renuevan el contrato'}</div></div><button data-off="stay" ${canStay ? '' : 'disabled'}>Quedarme</button></div>`;
+    // sin renovación ni ofertas: el equipo te da un último año con sueldo bajo (antes no quedaba ningún botón y la partida se trababa)
+    const lastChance = !canStay && !S.offers.length && !(S.preOffer && S.preOffer.signed);
+    html += `<div class="offer"><div class="bar" style="background:${team.c1}"></div><div class="grow"><b>Seguir en ${team.name}</b><div class="mut">${S.preOffer && S.preOffer.signed ? 'Ya firmaste con otro equipo para la próxima temporada' : S.contract > 0 ? `Contrato vigente (${S.contract} año/s)` : canStay ? 'Te ofrecen renovar 2 años' : lastChance ? 'Última oportunidad: 1 año con sueldo reducido' : 'No te renuevan el contrato'}</div></div><button data-off="stay" ${canStay || lastChance ? '' : 'disabled'}>Quedarme</button></div>`;
     S.offers.forEach((o, k) => { const t = S.teams.find(x => x.id === o.team); html += `<div class="offer"><div class="bar" style="background:${t.c1}"></div><div class="grow"><b>${t.name}</b>${o.pre ? ' <span style="color:#22c55e">· precontrato firmado</span>' : ''}<div class="mut">Rendimiento ${((t.pe + t.pa + t.pc) / 3).toFixed(1)} · ${o.years} año/s · sueldo ${(o.salary || salaryFor(t, o.years)).toFixed(1)} M/temporada · Objetivo: ${expectation((t.pe + t.pa + t.pc) / 3)}</div></div><button data-off="${k}">${o.pre ? 'Cambiar de equipo' : 'Firmar'}</button></div>`; });
     if (!S.offers.length) html += '<p class="mut">Ningún otro equipo te hizo una oferta esta vez. Subí tu reputación.</p>';
   } else {
@@ -2020,7 +2037,7 @@ function hubSeasonEnd(body, S, me, team) {
   body.innerHTML = html;
   body.querySelectorAll('[data-off]').forEach(b => b.onclick = () => {
     const v = b.dataset.off, meD = S.drivers.find(d => d.isYou);
-    if (v === 'stay') { if (S.contract <= 0) { S.contract = 2; S.salary = salaryFor(team, 2) * (1 + S.rep / 400); } }
+    if (v === 'stay') { if (S.contract <= 0) { const last = !S.offers.length && S.rep < ((team.rep || 60) - 30); S.contract = last ? 1 : 2; S.salary = salaryFor(team, S.contract) * (last ? 0.6 : 1 + S.rep / 400); if (last) S.log.unshift('El equipo te da una última oportunidad: 1 año con sueldo reducido.'); } }
     else {
       const o = S.offers[+v]; const newT = o.team;
       const out = S.drivers.filter(d => d.team === newT).sort((a, b) => a.skill - b.skill)[0]; out.team = meD.team; // intercambio de asientos
@@ -2264,7 +2281,8 @@ function idb() {
     try {
       const rq = indexedDB.open('f1gp3d', 1);
       rq.onupgradeneeded = () => { const db = rq.result; for (const s of ['replays', 'album']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' }); };
-      rq.onsuccess = () => res(IDB.db = rq.result); rq.onerror = () => rej(rq.error);
+      rq.onsuccess = () => res(IDB.db = rq.result); rq.onerror = () => rej(rq.error); rq.onblocked = () => rej(new Error('IndexedDB bloqueada'));
+      setTimeout(() => rej(new Error('IndexedDB no responde')), 4000); // algunos navegadores (modo privado) nunca contestan
     } catch (e) { rej(e); }
   });
 }
@@ -2405,7 +2423,7 @@ async function renderReplays() {
   let list = []; try { list = (await idbAll('replays')) || []; } catch (e) { }
   list.sort((a, b) => b.id - a.id);
   el.innerHTML = `<p class="mut" style="font-size:13px">Las repeticiones se guardan <b>en este navegador</b> (IndexedDB, hasta 10). Para pasarlas a otro dispositivo usá <b>Exportar</b> y después <b>Importar</b> el archivo .f1rep. En carrera: tecla <kbd>${KEYNAME(SET.keys.replay[0])}</kbd> o el menú de pausa para ver la repetición instantánea.</p>
-   <div class="rp-list">${list.map(r => `<div class="rp-item"><div><b>${flagHTML(r.track)} ${r.gp}</b><div class="mut">${new Date(r.date).toLocaleString()} · ${(unpackReplay(r.len, new Float32Array(r.data)).length / r.hz).toFixed(0)} s</div></div><div><button data-w="${r.id}" class="cta">▶ Ver</button><button data-x="${r.id}">⬇</button><button data-d="${r.id}">🗑</button></div></div>`).join('') || '<p>No hay repeticiones guardadas todavía.</p>'}</div>
+   <div class="rp-list">${list.map(r => `<div class="rp-item"><div><b>${flagHTML(r.track)} ${r.gp}</b><div class="mut">${new Date(r.date).toLocaleString('es-AR')} · ${(unpackReplay(r.len, new Float32Array(r.data)).length / r.hz).toFixed(0)} s</div></div><div><button data-w="${r.id}" class="cta">▶ Ver</button><button data-x="${r.id}">⬇</button><button data-d="${r.id}">🗑</button></div></div>`).join('') || '<p>No hay repeticiones guardadas todavía.</p>'}</div>
    <label class="btnlike">📂 Importar archivo .f1rep<input id="rp-import" type="file" accept=".f1rep,.json" hidden></label>`;
   el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => watchReplayRecord(list.find(r => r.id == b.dataset.w)));
   el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const r = list.find(r => r.id == b.dataset.x); exportReplay(unpackReplay(r.len, new Float32Array(r.data)), r.meta); });
@@ -2504,7 +2522,8 @@ const CHALLENGES = [
   { txt: gp => `Ganá el ${gp} con autos turbo de los 80`, grid: 'sim', weather: 'dry', laps: 4, era: '80s', check: (p) => p.pos === 1 },
   { txt: gp => `Terminá el ${gp} con tormenta sin abandonar`, grid: 'sim', weather: 'heavy', laps: 4, check: (p, res, c) => !c.retired && !c.dsq },
 ];
-function weekSeed() { const d = new Date(), j = new Date(d.getFullYear(), 0, 1), wk = Math.ceil(((d - j) / 864e5 + j.getDay() + 1) / 7); return d.getFullYear() * 100 + wk; }
+// la semana arranca el lunes (antes cambiaba el sábado aunque el cartel decía lunes)
+function weekSeed() { const d = new Date(), m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)); return m.getFullYear() * 10000 + (m.getMonth() + 1) * 100 + m.getDate(); }
 function weeklyChallenges() {
   const seed = weekSeed(), rnd = mulberry32(seed), pick = shuffle([...CHALLENGES.keys()], rnd).slice(0, 3);
   return pick.map((ci, k) => { const tr = TRACKS[(rnd() * TRACKS.length) | 0]; return { seed, k, ci, track: tr.id, gp: tr.gp, C: CHALLENGES[ci], txt: CHALLENGES[ci].txt(tr.gp) }; });
@@ -2512,7 +2531,7 @@ function weeklyChallenges() {
 function renderChallenges() {
   const el = $('#chal-body'), list = weeklyChallenges(), done = LS.get('chal_' + list[0].seed, []);
   const d = new Date(), next = new Date(d); next.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
-  el.innerHTML = `<p class="mut">Tres desafíos nuevos cada semana. Se renuevan el ${next.toLocaleDateString()}.</p>` + list.map(ch => `<div class="chal ${done.includes(ch.k) ? 'done' : ''}"><div class="cf">${flagHTML(ch.track)}</div><div><b>${ch.txt}</b><div class="mut">${ch.C.laps} vueltas${ch.C.era ? ' · ' + ERAS[ch.C.era].name : ''}</div></div><div>${done.includes(ch.k) ? '✅ Completado' : `<button class="cta" data-c="${ch.k}">Jugar ▶</button>`}</div></div>`).join('');
+  el.innerHTML = `<p class="mut">Tres desafíos nuevos cada semana. Se renuevan el ${next.toLocaleDateString('es-AR')}.</p>` + list.map(ch => `<div class="chal ${done.includes(ch.k) ? 'done' : ''}"><div class="cf">${flagHTML(ch.track)}</div><div><b>${ch.txt}</b><div class="mut">${ch.C.laps} vueltas${ch.C.era ? ' · ' + ERAS[ch.C.era].name : ''}</div></div><div>${done.includes(ch.k) ? '✅ Completado' : `<button class="cta" data-c="${ch.k}">Jugar ▶</button>`}</div></div>`).join('');
   el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
     const ch = list[+b.dataset.c], C = ch.C;
     Object.assign(QS, { track: ch.track, grid: C.grid, weather: C.weather, laps: C.laps, tod: C.tod || 'auto', era: C.era || 'modern' }); if (C.driver) QS.driver = C.driver;
@@ -2526,7 +2545,7 @@ function checkChallenge(race, res) {
   const key = 'chal_' + ch.seed, done = LS.get(key, []);
   if (ok && !done.includes(ch.k)) { done.push(ch.k); LS.set(key, done); }
   const t = $('#res-title'); t.innerHTML = (ok ? '🎯✅ ¡Desafío completado! · ' : '🎯❌ Desafío no cumplido · ') + t.innerHTML;
-  APP.challenge = null;
+  APP.challenge = null; if (!ok) APP.challengeRetry = ch; // la revancha sigue valiendo para el desafío
 }
 
 /* ---------------- EDITOR DE LIVERY Y CASCO ---------------- */
@@ -2592,6 +2611,7 @@ function updatePodium(dt) {
   const along = Math.sin(P.t * 0.22) * 6;
   cam.position.set(q.x - q.nx * lat + q.tx * along, q.y + 2.6 + Math.sin(P.t * 0.3) * 0.5, q.z - q.nz * lat + q.tz * along);
   cam.lookAt(c0.x, c0.y + 1.4, c0.z); const fov = lat < 9 ? 74 : 52; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  cam.rotateX(fov > 60 ? 0.2 : 0.13); // mirar un poco más arriba: el cartel de arriba tapaba la cabeza del ganador
   if (GFX.sky) GFX.sky.position.copy(cam.position);
   if (GFX.sun) { GFX.sun.position.set(c0.x + GFX.sunDir.x * 150, c0.y + GFX.sunDir.y * 150, c0.z + GFX.sunDir.z * 150); GFX.sun.target.position.copy(c0); }
   if (APP.fireworks > 0) { APP.fireworks -= dt; if (Math.random() < dt * 2.5) fireworkBurst(c0.x + (Math.random() - 0.5) * 60, c0.y + 30 + Math.random() * 20, c0.z + (Math.random() - 0.5) * 60); }
@@ -2621,7 +2641,7 @@ function showWreckMenu(race, why) {
   if (mode === 'race') btn('Ver el resto de la carrera ⏩', () => { APP.state = 'race'; show(null); APP.simRest = true; }, true);
   else {
     btn('Reparar y volver a pista 🔧', () => { repairPlayer(race); APP.state = 'race'; show(null); showMsg('🔧 AUTO REPARADO', 'Salís de boxes · vuelta de salida', 2500, '#22c55e'); }, true);
-    if (mode === 'quali' && cfg.next === 'race') btn('Terminar la sesión ▶', () => { show(null); if ((APP.qualiLaps || []).some(fin)) { APP.state = 'race'; showQualiResults(); } else endQuali(true); });
+    if (mode === 'quali' && cfg.next === 'race') btn('Terminar la sesión ▶', () => { show(null); if ((APP.qualiLaps || []).some(fin) || APP.weekend) { APP.state = 'race'; showQualiResults(); } else endQuali(true); });
   }
   btn('Reintentar sesión ↺', () => { show(null); APP.wreckShown = false; restartSession(); });
   btn(cfg.kind === 'career' ? 'Volver al campeonato' : 'Menú principal', () => { APP.wreckShown = false; if (cfg.kind === 'career') { APP.race = null; openHub(); } else goMenu(); });

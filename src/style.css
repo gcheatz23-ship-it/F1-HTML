@@ -233,11 +233,11 @@ body.touch #h-cam{display:none}
 #bolt{position:fixed;inset:0;background:#e8eeff;pointer-events:none;opacity:0;z-index:3;mix-blend-mode:screen}
 body.touch #mirror{display:none!important}
 body.mirror-on #vsc{top:118px}
-#podium-txt{position:fixed;top:7%;left:50%;transform:translateX(-50%);z-index:8;text-align:center;font-weight:900;font-style:italic;text-shadow:0 3px 18px rgba(0,0,0,.7);pointer-events:none}
+#podium-txt{position:fixed;top:3%;left:50%;transform:translateX(-50%);z-index:8;text-align:center;font-weight:900;font-style:italic;text-shadow:0 3px 18px rgba(0,0,0,.7);pointer-events:none}
 #podium-txt small{display:block;font-size:14px;font-weight:600;font-style:normal;opacity:.8}
-#podium-txt .podium{background:rgba(10,12,18,.72);padding:14px 26px;border-radius:14px;border:1px solid rgba(255,212,0,.4)}
-#podium-txt .pod{display:flex;gap:26px;align-items:flex-end;justify-content:center;margin:8px 0;font-size:24px}
-#podium-txt .pod b{font-size:36px;color:#ffd400}
+#podium-txt .podium{background:rgba(10,12,18,.66);padding:10px 22px;border-radius:14px;border:1px solid rgba(255,212,0,.4)}
+#podium-txt .pod{display:flex;gap:26px;align-items:flex-end;justify-content:center;margin:6px 0;font-size:21px}
+#podium-txt .pod b{font-size:31px;color:#ffd400}
 #podium-txt .pod span{opacity:.9}
 body.mirror-on #ticker{top:170px}
 #stewards{position:absolute;right:14px;top:252px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;z-index:2;max-width:46vw}
@@ -495,3 +495,12 @@ body.touch #snd{display:none!important}
   body.touch #h-radio{max-width:34vw}
 }
 @media (max-height:500px){ body.touch #vsc{transform:translateX(-50%) scale(.6);white-space:nowrap} }
+/* v1.3: cartel del podio compacto en celulares (tapaba al ganador) */
+@media (max-height:500px){
+  #podium-txt{top:2%;width:max-content;max-width:94vw}
+  #podium-txt .podium{padding:5px 14px;border-radius:10px}
+  #podium-txt .pod{gap:14px;margin:3px 0;font-size:14px}
+  #podium-txt .pod b{font-size:20px}
+  #podium-txt small{font-size:10.5px}
+  #podium-txt .podium>div:first-child{font-size:13px!important;letter-spacing:1px!important}
+}

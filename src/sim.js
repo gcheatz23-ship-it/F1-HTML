@@ -153,7 +153,7 @@ class Race {
       c.usedCompounds.add(c.tyre);
       c.temp = COMPOUNDS[c.tyre].opt - 10;
       const rel = c.team.reliability != null ? c.team.reliability : 0.75;
-      if (this.mode === 'race' && !c.isPlayer && this.opts.failures !== false && this.rng() < (1 - rel) * 0.06 * Math.min(3, this.laps / 6 + 0.5)) {
+      if (this.mode === 'race' && !c.isPlayer && this.opts.failures !== false && this.opts.failures !== 'off' && this.rng() < (1 - rel) * 0.06 * (this.opts.failures === 'often' ? 2.5 : 1) * Math.min(3, this.laps / 6 + 0.5)) {
         c.failAt = this.rng() * this.laps * this.T.L; c.failWhy = ['Motor', 'Caja de cambios', 'Hidráulica', 'Frenos', 'Sistema eléctrico'][(this.rng() * 5) | 0];
       }
     });
@@ -359,13 +359,14 @@ class Race {
     if (this.state === 'formation') {
       const a = c.fAhead, vp = sampleAt(T, c.s + 20).vp;
       vt = Math.min(vt, a ? vp * 0.8 : Math.min(vp * 0.6, 52));
-      if (a && !a.retired) { let gap = (a.s - c.s) % T.L; if (gap > T.L / 2) gap -= T.L; if (gap < -T.L / 2) gap += T.L; vt = Math.min(vt, Math.max(0, a.speed + (gap - 14) * 0.35)); }
+      if (a && !a.retired) { let gap = (a.s - c.s) % T.L; if (gap > T.L / 2) gap -= T.L; if (gap < -T.L / 2) gap += T.L; vt = Math.min(vt, Math.max(0, a.speed + (gap - Math.min(14, 7 + a.speed * 0.6)) * 0.35)); }
       if (vp > 55) c.aiOffT = Math.sin(this.time * 1.7 + c.id) * 1.3; else c.aiOffT *= 0.9;
     }
     if (this.vsc) vt = Math.min(vt, sampleAt(T, c.s + 20).vp * (this.vsc.red ? 0.4 : this.vsc.sc ? 0.9 : 0.6));
     if (c.wheelOff && c.wheelOff.some(Boolean)) vt = Math.min(vt, 9);
     if (c.letBy && !c.letBy.retired) { let d = (c.s - c.letBy.s) % T.L; if (d < 0) d += T.L; if (d < 90) { vt *= 0.86; c.aiOffT = (c.letBy.lat > c.lat ? -1 : 1) * (T.hw[c.idx] - 1.8) - T.rl[c.idx]; } }
-    if (this.sc && c.scAhead && !c.pit) { const gap = c.scAhead.progress - c.progress; vt = Math.min(vt, Math.max(0, c.scAhead.speed + (gap - 16) * 0.3)); }
+    // distancia objetivo según la velocidad: parados en la grilla arrancan casi juntos (antes la fila salía de a uno y el último perdía 30 s)
+    if (this.sc && c.scAhead && !c.pit) { const gap = c.scAhead.progress - c.progress; vt = Math.min(vt, Math.max(0, c.scAhead.speed + (gap - Math.min(16, 7 + c.scAhead.speed * 0.6)) * 0.3)); }
     // amarilla: levantar el pie en la zona del incidente
     if (this.incidents && this.incidents.length) for (const e of this.incidents) {
       const age = this.time - e.t; if (age > (e.until ? e.until - e.t : e.big ? 14 : 9)) continue;
@@ -414,6 +415,7 @@ class Race {
     const e = vt - v;
     c.throttle = clamp(e * 0.35 + 0.15, 0, 1);
     c.brake = e < -0.8 ? clamp(-e * 0.18, 0, 1) : 0;
+    if (vt < 0.6 && v < 1.5) { c.throttle = 0; c.brake = 1; } // detenido esperando: pisar el freno (en pendiente se iba para atrás)
     if (c.brake > 0) c.throttle = 0;
     // dirección: pure pursuit
     const ld = 7 + v * 0.38;
@@ -692,6 +694,13 @@ class Race {
     const v = { car: c, type, info: info || {}, at: this.time + 3 + this.rng() * 4, label: labels[type], done: false };
     this.inv.push(v); this.emit('investigation', { car: c, kind: type, label: v.label, at: v.at });
     return v;
+  }
+  // diferencia real con el auto de adelante: los dos tiempos en el mismo punto de control (antes salía "—" cuando estaban en puntos distintos)
+  intervalTo(c, prev) {
+    if (!c || !prev) return NaN;
+    const k = c.gapKey, a = c.cpHist && c.cpHist.get(k), b = prev.cpHist && prev.cpHist.get(k);
+    if (a != null && b != null) return Math.max(0, a - b);
+    const iv = (c.gap || 0) - (prev.gap || 0); return iv >= 0 ? iv : NaN;
   }
   pendingFor(c, type) { return this.inv.some(v => v.car === c && v.type === type && !v.done); }
   verdict(c, kind, result, text, extra) { this.emit('verdict', Object.assign({ car: c, kind, result, text }, extra || {})); }
@@ -1007,6 +1016,7 @@ class Race {
       c.cp = cp; const key = c.lap * this.cpN + cp;
       if (!this.cpTimes.has(key)) this.cpTimes.set(key, this.time);
       c.gap = this.time - this.cpTimes.get(key); c.gapKey = key;
+      const h = c.cpHist || (c.cpHist = new Map()); h.set(key, this.time); if (h.size > this.cpN * 2) h.delete(h.keys().next().value);
     }
     // DRS
     c.drsAvail = false;
@@ -1073,8 +1083,9 @@ class Race {
     if (c.lap >= 1 && this.state === 'run') {
       const lt = now - c.lapStart; c.lastLap = lt; c.lapTimes.push(lt);
       c.sectors[2] = now - c.secStart; if (c.sectors[2] < c.bestSec[2]) c.bestSec[2] = c.sectors[2];
-      const pb = lt < c.bestLap; if (pb) c.bestLap = lt;
       const pend = this.inv.some(v => v.car === c && v.type === 'limits' && !v.done && v.info.lap === c.lap);
+      // en clasificación y contrarreloj una vuelta borrada (o en revisión) no cuenta como mejor vuelta
+      const pb = lt < c.bestLap && (this.mode === 'race' || (c.validLap !== false && !pend)); if (pb) c.bestLap = lt;
       if (lt < this.fastest.t && (c.validLap !== false) && !pend) { this.fastest = { t: lt, car: c }; this.emit('fastest', { car: c, t: lt }); }
       if (c.isPlayer) this.emit('lap', { t: lt, pb, lap: c.lap, valid: c.validLap !== false, pending: pend });
     }
@@ -1253,6 +1264,8 @@ class Race {
     // reubicar en el centro de la pista (penalización de tiempo implícita)
     const s = c.s;
     c.place(s, 0, 0); c.reverse = false;
+    // en clasificación y contrarreloj, volver a la pista con la R anula la vuelta (antes servía para cortar camino)
+    if (this.mode !== 'race' && c.lap >= 1) c.validLap = false;
     this.emit('reset', { car: c });
   }
 }

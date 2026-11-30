@@ -2,6 +2,46 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.3 — Chequeo completo del juego
+
+### Arreglos de jugabilidad
+- **Largada con lluvia detrás del Safety Car:** los autos del fondo de la grilla quedaban quietos unos 30 segundos y, en pendiente (Spa), se iban para atrás. Cada auto esperaba a que el de adelante se alejara 16 metros, así que la fila arrancaba de a uno. Ahora la fila sale casi junta y los autos detenidos pisan el freno. Lo mismo pasaba, más leve, en la vuelta de formación.
+- **Clasificación simulada desbalanceada:** las diferencias entre autos eran 1,7 veces más grandes que en carrera. Con un auto de punta, la pole pedía una vuelta casi 4 segundos más rápida que lo que ese auto hace en pista; con uno del fondo se clasificaba demasiado adelante. Ahora usa las mismas diferencias que se ven en carrera.
+- **"Fallas mecánicas: No" no apagaba las roturas de la IA**, y "Frecuentes" no las aumentaba. Ahora "No" las apaga y "Frecuentes" las multiplica por 2,5.
+- **Vueltas borradas que contaban como mejor vuelta:** en clasificación y contrarreloj, una vuelta anulada por límites de pista aparecía como "Mejor". Ahora no cuenta.
+- **Volver a la pista con R** en clasificación y contrarreloj ahora anula la vuelta. Antes servía para cortar camino.
+
+### Arreglos de modos de juego
+- **Fin de semana completo:** tocar **Abandonar sesión** en las prácticas o en una Q salteaba toda la clasificación y la sprint, y te mandaba a la carrera con una grilla inventada. Ahora termina solo esa sesión y pasa a la siguiente.
+- **Modo carrera mezclado con otros modos:** si dejabas un fin de semana o un desafío a medias y entrabas al modo carrera, la clasificación seguía el flujo de Q1/Q2/Q3 de ese fin de semana, se aplicaba el bonus de las prácticas y el desafío se evaluaba en la carrera del campeonato.
+- **Modo carrera trabado al final de la temporada:** si tu equipo no te renovaba y nadie te hacía una oferta, no quedaba ningún botón habilitado y la partida no podía seguir. Ahora el equipo te da una última oportunidad: 1 año con sueldo reducido.
+- **Desafíos semanales:**
+  - Después de tocar **Jugar** se podían cambiar vueltas, largada o clima en la configuración. Ahora las condiciones del desafío quedan fijas.
+  - El cartel decía que se renuevan el lunes, pero cambiaban el sábado. Ahora cambian el lunes.
+  - La **Revancha** de un desafío no cumplido no contaba. Ahora sí.
+  - La fecha sale en formato argentino.
+
+### Arreglos visuales
+- **Podio:** el cartel con los nombres tapaba la cabeza del ganador. La cámara ahora encuadra más abajo y el cartel es más compacto, sobre todo en el celular.
+- **Tabla de posiciones:** a veces mostraba "—" en vez de la diferencia con el auto de adelante (en un 6% de los casos). Ahora la diferencia se mide en el mismo punto del circuito para los dos autos. La radio del ingeniero usa el mismo cálculo.
+- **Repeticiones y álbum de podios:** si el navegador no respondía al pedir lo guardado (modo privado de Safari), quedaban en "Cargando…" para siempre. Ahora, a los 4 segundos, muestran la lista vacía.
+
+### Cómo se probó
+- **Simulación:** las 26 pistas en seco y 10 con tormenta (Mónaco, Singapur, Spa, Interlagos, Suzuka, Madrid, Bakú, Las Vegas, Canadá y Buenos Aires), sin valores rotos ni autos trabados.
+- **Navegador:** se recorrieron todos los modos y no hubo errores de JavaScript.
+  - Los menús.
+  - 6 carreras rápidas con distintos climas.
+  - La carrera de leyendas.
+  - El fin de semana completo con sprint.
+  - Los 12 escenarios.
+  - La contrarreloj y el entrenamiento.
+  - El modo carrera de piloto (temporada completa hasta el mercado de pases) y el de escudería.
+  - Los desafíos.
+  - La pausa, el modo foto y la repetición.
+- **Análisis del código:** se revisó con un analizador estático (variables sin definir y código que nunca se ejecuta).
+- **Celulares:** se repitió el escaneo de 12 tamaños de celular y siguen las 84 de 84 pantallas sin superposiciones.
+- **Pruebas puntuales de los arreglos:** fin de temporada sin ofertas, condiciones fijas de los desafíos, podio en escritorio y en celular, fallas mecánicas con las tres opciones, diferencias de la tabla y largada con Safety Car en Spa y Mónaco.
+
 ## v1.2 — Pantalla completa y escaneo de celulares
 
 ### Arreglos
