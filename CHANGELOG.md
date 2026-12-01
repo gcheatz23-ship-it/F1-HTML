@@ -2,6 +2,41 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.6 — Menú más limpio, mirar con el stick y objetos sólidos
+
+### Menú principal
+- Los modos quedaron ordenados en tres niveles:
+  - **Arriba, cuatro tarjetas grandes:** Carrera rápida, Modo carrera, Online y Contrarreloj.
+  - **"Más modos":** los demás, en una fila de botones chicos (Director, Licencias, Escenarios, Frenada y Desafíos).
+  - **Abajo, una fila de íconos:** Garaje, Logros, Repeticiones, Álbum, Controles, Ajustes y Pantalla completa.
+- En celulares en horizontal entra todo sin tapar nada. Si la pantalla es muy baja, la fila de modos se desliza de costado.
+
+### Mirar alrededor con el stick derecho
+- Con control, el **stick derecho mueve la cámara**:
+  - en la cámara de atrás, gira alrededor del auto hasta verlo de costado;
+  - en las cámaras de cabina y casco, gira la cabeza hacia los costados y arriba o abajo.
+- Al soltar el stick, la cámara vuelve sola a su lugar.
+- Se puede apagar en **Ajustes → Mirar con el stick derecho (control)**.
+- El **cambio de modo de ERS** pasó del stick derecho (hacia abajo) al botón **R3** (apretar el stick derecho).
+  - La **torre de posiciones** queda sin botón asignado y se puede volver a asignar en **Controles**.
+  - Los controles ya configurados se adaptan solos.
+
+### Objetos que se podían atravesar
+- **Postes, carteles, pórticos, puestos de comisarios, pilas de neumáticos y estructuras al costado de la pista ahora son sólidos.** Si un auto llega hasta ellos, choca como contra una pared.
+  - El choque usa solo la parte baja de cada objeto. Por eso la IA no frena por los brazos de las luces que pasan por encima de la pista.
+  - Lo que está sobre la pista o en el aire (pórticos de largada, dirigible, puentes) no cuenta para el choque.
+- **Objetos mal ubicados que quedaban dentro de la zona donde se puede manejar:**
+  - Los carteles de frenada ahora van pegados a la pared.
+  - El pórtico de largada es más ancho que la pista en todos los circuitos.
+  - Los puestos de comisarios van detrás de la pared más alejada del tramo.
+  - Las mangas de viento ya no caen sobre otra parte del circuito (en Mónaco caía una sobre la pista).
+- **Probado:**
+  - En los 26 circuitos se lanzó un auto a 100 km/h contra los objetos, y ninguno los atravesó.
+  - En Monza se probó la primera curva, a fondo y sin doblar, desde 9 trayectorias distintas: el auto siempre choca con la pared y la frena.
+
+### Otros
+- La compilación revisa que el código no tenga errores de sintaxis antes de generar el juego. Así no se publica un juego que se quede en la pantalla de carga.
+
 ## v1.5 — Rendimiento: fluido en celulares de gama media
 
 En el iPhone 16 Pro la carrera se trababa en gráficos altos y ultra, sobre todo al principio. Al medirlo, el problema no era el JavaScript (2 a 4 ms por cuadro) sino la cantidad de cosas que se mandaban a dibujar.

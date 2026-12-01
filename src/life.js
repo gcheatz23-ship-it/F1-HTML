@@ -477,7 +477,8 @@ function buildMarshals(W, T) {
   const cabin = new THREE.MeshLambertMaterial({ color: '#e8e8e8' }), roof = new THREE.MeshLambertMaterial({ color: '#f57c00' });
   const postGap = Math.max(160, Math.min(260, T.L / 22)) / DS | 0;
   for (let i = 60, n = 0; i < T.N; i += postGap, n++) {
-    const side = n % 2 ? 1 : -1, d = (side > 0 ? T.wr[i] : T.wl[i]) + 2.0;
+    const side = n % 2 ? 1 : -1; let wmax = 0; for (let k = -8; k <= 8; k++) { const j = (i + k + T.N) % T.N; wmax = Math.max(wmax, side > 0 ? T.wr[j] : T.wl[j]); }
+    const d = wmax + 2.0; // detrás del muro también donde el escape se ensancha de golpe (Monza, curva 1)
     if (side > 0 && (i * DS > T.pitIn - 40 || i * DS < T.pitOut + 40)) continue;
     if ((side > 0 ? T.roomR[i] : T.roomL[i]) < d + 3.5) continue;
     if (T.open && T.open[i]) continue; // no bajo puentes

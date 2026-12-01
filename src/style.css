@@ -570,3 +570,50 @@ body.director #touch .tr,body.director #touch .tl,body.director #t-slide,body.di
 body.director #t-drs,body.director #t-ers,body.director #t-ersm,body.director #t-box,body.director #t-comp{display:none!important}
 @media (max-height:420px) and (min-aspect-ratio:4/3){#s-menu .mainnav button.big:first-child{grid-column:auto}#s-menu #fs-btn{grid-column:auto}}
 @media (max-height:330px){#launch{top:22%}}
+/* ===== v1.6: menú principal limpio ===== */
+#s-menu .menu-wrap{width:min(540px,100%)}
+.mm{display:flex;flex-direction:column;gap:14px}
+.mm-primary{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mm-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:14px 16px 13px;border-radius:14px;
+  background:rgba(14,16,22,.72);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .15s,background .15s,border-color .15s;min-height:0}
+.mm-card b{font-size:18px;font-weight:900;letter-spacing:.2px}
+.mm-card small{font-size:12px;color:var(--mut);font-weight:500}
+.mm-card .mm-ico{font-size:22px;line-height:1;margin-bottom:6px}
+.mm-card:hover,.mm-card:focus-visible{transform:translateY(-2px);background:rgba(24,26,34,.85);border-color:rgba(255,255,255,.22)}
+.mm-card.mm-hot{background:linear-gradient(135deg,rgba(225,6,0,.92),rgba(150,4,0,.88));border-color:rgba(255,255,255,.18)}
+.mm-card.mm-hot small{color:rgba(255,255,255,.82)}
+.mm-card.mm-hot:hover{background:linear-gradient(135deg,#ff1a10,#b00600)}
+.mm-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--mut);font-weight:800;margin:2px 0 -6px 2px}
+.mm-chips{display:flex;flex-wrap:wrap;gap:7px}
+.mm-chips button{padding:7px 12px;border-radius:999px;font-size:13.5px;font-weight:700;background:rgba(14,16,22,.66);border:1px solid rgba(255,255,255,.1);min-height:0}
+.mm-chips button:hover,.mm-chips button:focus-visible{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
+.mm-icons{display:flex;gap:4px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+.mm-icons button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:10px;background:none;border:0;font-size:11px;font-weight:700;color:#cfd3dc;min-height:0}
+.mm-icons button span{font-size:19px;line-height:1}
+.mm-icons button:hover,.mm-icons button:focus-visible{background:rgba(255,255,255,.08);color:#fff}
+.mm-icons button.hidden{display:none}
+/* celular en horizontal: logo a la izquierda, todo más compacto */
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  #s-menu .menu-wrap{width:min(940px,100%)}
+  .mm{gap:8px}.mm-primary{gap:7px}
+  .mm-card{padding:8px 11px;border-radius:11px}.mm-card b{font-size:15px}.mm-card small{font-size:10.5px}.mm-card .mm-ico{font-size:17px;margin-bottom:3px}
+  .mm-label{display:none}
+  .mm-chips{gap:5px}.mm-chips button{padding:5px 10px;font-size:12px}
+  .mm-icons{padding-top:6px}.mm-icons button{font-size:10px;padding:3px 1px}.mm-icons button span{font-size:16px}
+}
+@media (max-height:380px) and (min-aspect-ratio:4/3){
+  .mm-card small{display:none}.mm-card{flex-direction:row;align-items:center;gap:8px;padding:7px 10px}.mm-card .mm-ico{margin:0;font-size:16px}
+  .mm-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mm-chips button{white-space:nowrap}
+}
+@media (max-height:300px) and (min-aspect-ratio:4/3){ .mm-card{padding:5px 9px}.mm-card b{font-size:13.5px}.mm-icons button{font-size:0;gap:0}.mm-icons button span{font-size:16px} }
+/* celular vertical / pantallas angostas */
+@media (max-width:560px){ .mm-card b{font-size:15px} .mm-icons button{font-size:10px} }
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  #s-menu .menu-wrap{grid-template-columns:minmax(110px,.55fr) minmax(0,2fr)!important;gap:14px}
+  .mm{min-width:0}.mm-primary{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .mm-card b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .mm-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mm-chips::-webkit-scrollbar{display:none}.mm-chips button{white-space:nowrap;flex:none}
+  .mm-icons button{min-width:0}
+}
+@media (max-height:330px) and (min-aspect-ratio:4/3){ #s-menu .logo .f1{font-size:46px} #s-menu .logo .sub{font-size:10px;letter-spacing:1.5px} }
+@media (max-height:340px) and (min-aspect-ratio:4/3){ .mm-chips{gap:4px}.mm-chips button{padding:4px 8px;font-size:11.5px} }

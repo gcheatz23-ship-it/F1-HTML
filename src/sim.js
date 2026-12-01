@@ -655,6 +655,7 @@ class Race {
     }
     // muros
     this.walls(c, dt);
+    if (this.obsBins) this.obstacles(c);
     this.updateTrackPosSafe(c);
     c.wheelRot += vf * dt / 0.36;
   }
@@ -684,33 +685,89 @@ class Race {
     }
     if (side) {
       const nx = T.nx[i] * side, nz = T.nz[i] * side;
-      c.x -= nx * over; c.z -= nz * over;
-      const vn = c.vx * nx + c.vz * nz;
-      const vBefore = Math.hypot(c.vx, c.vz);
-      if (vn > 1.5) c.wallT = this.time; // golpe de verdad (no un roce)
-      if (vn > 0) {
-        // golpe durísimo contra el muro (>150 km/h y con ángulo): abandono
-        if (vBefore * 3.6 > 150 && vn > vBefore * 0.4 && this.canWreck() && !c.crippled) { this.emit('impact', { car: c, v: vn, x: c.x, z: c.z, wall: true }); const into0 = Math.sin(c.h) * nx + Math.cos(c.h) * nz, rs0 = -Math.cos(c.h) * nx + Math.sin(c.h) * nz; this.heavyHit(c, Math.max(151, vBefore * 3.6 * 0.8), into0 > 0.55 ? 'front' : into0 < -0.55 ? 'rear' : 'side', rs0 > 0 ? 1 : -1); this.cripple(c, vBefore * 3.6, null, null); }
-        const kmhHit = vn * 3.6 + Math.max(0, vBefore - vn) * 3.6 * 0.15, hard = kmhHit > 45 && this.dmgReal();
-        c.vx -= nx * vn * (hard ? 1.45 : 1.35); c.vz -= nz * vn * (hard ? 1.45 : 1.35);
-        const scrub = clamp(1 - vn * (hard ? 0.016 : 0.012), 0.45, 1);
-        c.vx *= scrub; c.vz *= scrub;
-        if (!hard) {
-          // roce: alinear un poco el auto con el muro
-          const th = Math.atan2(T.tx[i], T.tz[i]);
-          c.h = wrapAngle(c.h + wrapAngle(th - c.h) * 0.3);
-          c.yawRate *= 0.3;
-        } else {
-          const into = Math.sin(c.h) * nx + Math.cos(c.h) * nz, rs = -Math.cos(c.h) * nx + Math.sin(c.h) * nz;
-          this.heavyHit(c, kmhHit, into > 0.55 ? 'front' : into < -0.55 ? 'rear' : 'side', rs > 0 ? 1 : -1);
-        }
-        if (vn > 2) {
-          const into = Math.sin(c.h) * nx + Math.cos(c.h) * nz; // > 0: de trompa contra el muro
-          this.applyDamage(c, vn * 0.018, into > 0.55 ? 'front' : 'side', side);
-          this.emit('impact', { car: c, v: vn, x: c.x, z: c.z, wall: true });
-          if (vn > 6) (this.incidents = this.incidents || []).push({ s: c.s, t: this.time, big: vn > 14 });
-        } else c.sparks = Math.max(c.sparks, 0.3);
+      this.surfaceHit(c, nx, nz, over, Math.atan2(T.tx[i], T.tz[i]), side);
+    }
+  }
+  // v1.6: obstáculos sólidos del mundo 3D. Se quedan solo los que el auto puede alcanzar (misma regla que los muros)
+  setObstacles(list) {
+    const T = this.T, bins = new Map(), keep = []; let onTrack = 0;
+    const reach = (x, z) => {
+      const i = locate(T, x, z, null), dx = x - T.x[i], dz = z - T.z[i], lat = dx * T.nx[i] + dz * T.nz[i], along = dx * T.tx[i] + dz * T.tz[i], s = i * DS;
+      if (Math.abs(along) > DS * 1.2) return { i, r: 0 };
+      let lim = lat > 0 ? T.wr[i] : T.wl[i];
+      if (lat > 0 && this.inPitZone(s)) lim = T.pitLat + 4.5;
+      if (lat > 0 && this.inPitWall(s)) lim = T.hw[i] + 2.5;
+      return { i, r: Math.abs(lat) < T.hw[i] + 0.2 ? 2 : Math.abs(lat) < lim + 0.6 ? 1 : 0 };
+    };
+    for (const o of list || []) {
+      // puntos del contorno de la caja (cada ~2 m)
+      const nu = Math.max(1, Math.ceil(o.hu / 1)), nv = Math.max(1, Math.ceil(o.hv / 1)); let hit = 0, on = false, idx = [];
+      const pts = [[0, 0]];
+      for (let a = -nu; a <= nu; a++) pts.push([a / nu * o.hu, o.hv], [a / nu * o.hu, -o.hv]);
+      for (let b = -nv; b <= nv; b++) pts.push([o.hu, b / nv * o.hv], [-o.hu, b / nv * o.hv]);
+      for (const [pu, pv] of pts) {
+        const x = o.cx + pu * o.ux - pv * o.uz, z = o.cz + pu * o.uz + pv * o.ux, R = reach(x, z);
+        if (R.r === 2) on = true; else if (R.r === 1) { hit++; idx.push(R.i); }
       }
+      if (on) { onTrack++; (this.obsOn = this.obsOn || []).push(o); continue; } // algo apoyado sobre la pista (pintura, decoración): no frena autos
+      if (!hit) continue;
+      const iy = idx[0]; if (o.y1 < T.y[iy] + 0.35 || o.y0 > T.y[iy] + 1.4) continue; // por arriba del auto (puentes, pórticos) o al ras del piso
+      keep.push(o);
+      for (const i0 of new Set(idx)) for (let k = -2; k <= 2; k++) { const bkey = ((i0 + k) % T.N + T.N) % T.N; let L = bins.get(bkey); if (!L) bins.set(bkey, L = []); if (!L.includes(o)) L.push(o); }
+    }
+    this.obs = keep; this.obsBins = keep.length ? bins : null; this.obsOnTrack = onTrack;
+    return keep.length;
+  }
+  obstacles(c) {
+    const L = this.obsBins.get(c.idx); if (!L) return;
+    const fx = Math.sin(c.h), fz = Math.cos(c.h), y = c.y || 0;
+    for (const o of L) {
+      if (y + 1.3 < o.y0 || y + 0.25 > o.y1) continue;
+      for (const off of [1.75, 0, -1.65]) {
+        const dx = c.x + fx * off - o.cx, dz = c.z + fz * off - o.cz;
+        const lu = dx * o.ux + dz * o.uz, lv = -dx * o.uz + dz * o.ux;
+        const eu = lu - clamp(lu, -o.hu, o.hu), ev = lv - clamp(lv, -o.hv, o.hv), d = Math.hypot(eu, ev), r = 0.95;
+        if (d >= r) continue;
+        let nu, nv, pen;
+        if (d > 1e-4) { nu = eu / d; nv = ev / d; pen = r - d; }
+        else { const du = o.hu - Math.abs(lu), dv = o.hv - Math.abs(lv); if (du < dv) { nu = Math.sign(lu) || 1; nv = 0; pen = du + r; } else { nu = 0; nv = Math.sign(lv) || 1; pen = dv + r; } }
+        const wx = nu * o.ux - nv * o.uz, wz = nu * o.uz + nv * o.ux; // normal: del obstáculo hacia el auto
+        let th = Math.atan2(-wz, wx); if (Math.sin(th) * fx + Math.cos(th) * fz < 0) th += Math.PI; // al rozar, alinearse con la cara
+        const rs = -Math.cos(c.h) * -wx + Math.sin(c.h) * -wz;
+        this.surfaceHit(c, -wx, -wz, Math.min(pen, 1.2), th, rs > 0 ? 1 : -1);
+        c.obsT = this.time;
+        break;
+      }
+    }
+  }
+  // choque contra una superficie fija (muro u obstáculo): n apunta desde el auto hacia la superficie
+  surfaceHit(c, nx, nz, over, alignH, side) {
+    c.x -= nx * over; c.z -= nz * over;
+    const vn = c.vx * nx + c.vz * nz;
+    const vBefore = Math.hypot(c.vx, c.vz);
+    if (vn > 1.5) c.wallT = this.time; // golpe de verdad (no un roce)
+    if (vn > 0) {
+      // golpe durísimo contra el muro (>150 km/h y con ángulo): abandono
+      if (vBefore * 3.6 > 150 && vn > vBefore * 0.4 && this.canWreck() && !c.crippled) { this.emit('impact', { car: c, v: vn, x: c.x, z: c.z, wall: true }); const into0 = Math.sin(c.h) * nx + Math.cos(c.h) * nz, rs0 = -Math.cos(c.h) * nx + Math.sin(c.h) * nz; this.heavyHit(c, Math.max(151, vBefore * 3.6 * 0.8), into0 > 0.55 ? 'front' : into0 < -0.55 ? 'rear' : 'side', rs0 > 0 ? 1 : -1); this.cripple(c, vBefore * 3.6, null, null); }
+      const kmhHit = vn * 3.6 + Math.max(0, vBefore - vn) * 3.6 * 0.15, hard = kmhHit > 45 && this.dmgReal();
+      c.vx -= nx * vn * (hard ? 1.45 : 1.35); c.vz -= nz * vn * (hard ? 1.45 : 1.35);
+      const scrub = clamp(1 - vn * (hard ? 0.016 : 0.012), 0.45, 1);
+      c.vx *= scrub; c.vz *= scrub;
+      if (!hard) {
+        // roce: alinear un poco el auto con el muro
+        const th = alignH;
+        c.h = wrapAngle(c.h + wrapAngle(th - c.h) * 0.3);
+        c.yawRate *= 0.3;
+      } else {
+        const into = Math.sin(c.h) * nx + Math.cos(c.h) * nz, rs = -Math.cos(c.h) * nx + Math.sin(c.h) * nz;
+        this.heavyHit(c, kmhHit, into > 0.55 ? 'front' : into < -0.55 ? 'rear' : 'side', rs > 0 ? 1 : -1);
+      }
+      if (vn > 2) {
+        const into = Math.sin(c.h) * nx + Math.cos(c.h) * nz; // > 0: de trompa contra el muro
+        this.applyDamage(c, vn * 0.018, into > 0.55 ? 'front' : 'side', side);
+        this.emit('impact', { car: c, v: vn, x: c.x, z: c.z, wall: true });
+        if (vn > 6) (this.incidents = this.incidents || []).push({ s: c.s, t: this.time, big: vn > 14 });
+      } else c.sparks = Math.max(c.sparks, 0.3);
     }
   }
   canWreck() { return this.mode === 'race' && this.state === 'run' && this.damageMode === 'real'; }
