@@ -30,6 +30,13 @@ const ACTIONS = [
   ['compPrev', 'Box: neumático anterior'], ['compNext', 'Box: neumático siguiente'], ['engMode', 'Modo de motor (ahorro / normal / ataque)'], ['ersMode', 'Modo de ERS (recarga / normal / ataque / vuelta rápida)'], ['photo', 'Modo foto'], ['stratA', 'Radio: aceptar opción A'], ['stratB', 'Radio: elegir opción B'], ['replay', 'Repetición instantánea'], ['mirror', 'Espejo retrovisor sí / no'], ['radio', 'Radio del equipo sí / no'],
   ['tower', 'Tabla compacta / completa'], ['mute', 'Silenciar'], ['pause', 'Pausa'],
 ];
+// secciones de la pantalla de controles (las acciones se muestran en este orden)
+const ACTION_GROUP = {};
+[['🏎 Manejo', ['accel', 'brake', 'left', 'right', 'up', 'down', 'drs', 'ers', 'reset']],
+['🔧 Box y estrategia', ['box', 'compPrev', 'compNext', 'engMode', 'ersMode', 'stratA', 'stratB']],
+['📷 Cámara y pantalla', ['cam', 'look', 'mirror', 'tower', 'photo', 'replay']],
+['⏸ General', ['pause', 'mute']]].forEach(([g, ids]) => ids.forEach(id => ACTION_GROUP[id] = g));
+{ const order = Object.keys(ACTION_GROUP); ACTIONS.sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99)); }
 const DEF_KEYS = { accel: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], drs: ['Space', ''], ers: ['ShiftLeft', ''], up: ['KeyE', ''], down: ['KeyQ', ''], box: ['KeyP', ''], cam: ['KeyC', ''], look: ['KeyB', ''], reset: ['KeyR', ''], tower: ['Tab', ''], mute: ['KeyM', ''], pause: ['Escape', ''], compPrev: ['Comma', ''], compNext: ['Period', ''], mirror: ['KeyV', ''], radio: ['KeyT', ''], engMode: ['KeyF', ''], ersMode: ['KeyG', ''], photo: ['KeyH', ''], stratA: ['KeyY', ''], stratB: ['KeyN', ''], replay: ['KeyX', ''] };
 const DEF_PAD = { accel: 'b7', brake: 'b6', left: 'a0-', right: 'a0+', drs: 'b0', ers: 'b1', up: 'b5', down: 'b4', box: 'b2', cam: 'b3', look: 'b10', reset: 'b8', tower: '', mute: '', pause: 'b9', compPrev: 'b14', compNext: 'b15', mirror: 'b16', radio: 'b13', engMode: 'b12', ersMode: 'b11', photo: '', stratA: '', stratB: '', replay: 'b17' };
 function binds() { SET.keys = Object.assign({}, DEF_KEYS, SET.keys || {}); SET.pad = Object.assign({}, DEF_PAD, SET.pad || {}); if (!SET.padV16) { SET.padV16 = true; if (SET.pad.ersMode === 'a3-') SET.pad.ersMode = 'b11'; if (SET.pad.tower === 'b11' && SET.pad.ersMode === 'b11') SET.pad.tower = ''; } /* v1.6: el stick derecho queda para mirar */ if (!SET.padV19) { SET.padV19 = true; if (SET.pad.mirror === 'b12') { SET.pad.mirror = 'b16'; SET.pad.engMode = 'b12'; } if (SET.pad.mute === 'b16') SET.pad.mute = ''; } return SET; }
@@ -197,7 +204,7 @@ function activePad(pads) {
 function navTargets() {
   const scr = [...document.querySelectorAll('#screens .screen:not(.hidden)')], top = scr.find(s => s.classList.contains('overlay')) || scr[0];
   if (!top) return [];
-  return [...top.querySelectorAll('button:not([disabled]), .card, .drv, input[type=range], select, [data-go]')].filter(e => { if (e.offsetParent === null) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4; });
+  return [...top.querySelectorAll('button:not([disabled]), .card, .drv, input[type=range], select, summary, [data-go]')].filter(e => { if (e.offsetParent === null) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4; });
 }
 function navMove(dir) {
   const els = navTargets(); if (!els.length) return;
@@ -277,7 +284,10 @@ function renderControls() {
   const el = $('#controls-body'); if (!el) return;
   const cap = INPUT.capture;
   let h = `<table class="keys binds"><tr><th>Acción</th><th>Tecla 1</th><th>Tecla 2</th><th>Joystick${INPUT.padType ? ' · ' + PAD_LABEL[INPUT.padType] : ''}</th></tr>`;
+  let grp = '';
   for (const [a, name] of ACTIONS) {
+    const g = ACTION_GROUP[a] || 'Otros';
+    if (g !== grp) { grp = g; h += `<tr class="grp"><td colspan="4">${g}</td></tr>`; }
     const k = SET.keys[a] || ['', ''];
     const cell = (slot, txt) => `<button class="bind${cap && cap.action === a && cap.slot === slot ? ' wait' : ''}" data-a="${a}" data-s="${slot}">${cap && cap.action === a && cap.slot === slot ? (slot === 'pad' ? 'Tocá un botón…' : 'Presioná una tecla…') : txt}</button>`;
     h += `<tr><td>${name}</td><td>${cell(0, KEYNAME(k[0]))}</td><td>${cell(1, KEYNAME(k[1]))}</td><td>${cell('pad', PADNAME(SET.pad[a]))}</td></tr>`;
@@ -286,11 +296,13 @@ function renderControls() {
   el.innerHTML = h;
   const o = $('#controls-opts'); o.innerHTML = '';
   o.append(
-    segOpt('Caja de cambios', [[false, 'Automática'], [true, 'Manual']], SET.manual, v => { SET.manual = v; saveSettings(); if (APP.race && APP.race.player) APP.race.player.manual = v; }),
-    rangeOpt('Velocidad de giro (teclado)', SET.steerSpeed, v => { SET.steerSpeed = v; saveSettings(); }),
-    rangeOpt('Zona muerta del stick', SET.deadzone, v => { SET.deadzone = clamp(v, 0, 0.5); saveSettings(); }),
-    segOpt('Respuesta del stick', [[1, 'Lineal'], [1.4, 'Suave'], [2, 'Muy suave']], SET.steerCurve, v => { SET.steerCurve = v; saveSettings(); }),
-    segOpt('Vibración del joystick', [[true, 'Sí'], [false, 'No']], SET.rumble, v => { SET.rumble = v; saveSettings(); }),
+    optGroup('Manejo',
+      hint(segOpt('Caja de cambios', [[false, 'Automática'], [true, 'Manual']], SET.manual, v => { SET.manual = v; saveSettings(); if (APP.race && APP.race.player) APP.race.player.manual = v; }), 'Manual: cambiás vos con las teclas de subir y bajar marcha.'),
+      hint(rangeOpt('Velocidad de giro (teclado)', SET.steerSpeed, v => { SET.steerSpeed = v; saveSettings(); }), 'Qué tan rápido gira el volante con las flechas.')),
+    optFold('🎮 Ajustes del joystick', false,
+      hint(rangeOpt('Zona muerta del stick', SET.deadzone, v => { SET.deadzone = clamp(v, 0, 0.5); saveSettings(); }), 'Subila si el auto gira solo sin tocar el stick.'),
+      segOpt('Respuesta del stick', [[1, 'Lineal'], [1.4, 'Suave'], [2, 'Muy suave']], SET.steerCurve, v => { SET.steerCurve = v; saveSettings(); }),
+      segOpt('Vibración', [[true, 'Sí'], [false, 'No']], SET.rumble, v => { SET.rumble = v; saveSettings(); })),
   );
   const pads = safePads().filter(Boolean);
   const ap = INPUT.padObj || pads[0];
@@ -409,8 +421,8 @@ function goMenu() {
 }
 $$('[data-go]').forEach(b => b.addEventListener('click', () => {
   AUDIO.init(); AUDIO.click();
-  const g = b.dataset.go;
-  if (g === 'quick') openSetup('race');
+  const g = b.dataset.go; APP.subBack = null;
+  if (g === 'quick') openSetup('race', 'track');
   else if (g === 'tt') openSetup('tt');
   else if (g === 'career') openCareer();
   else if (g === 'settings') { APP.settingsBack = 'menu'; renderSettings(); show('settings'); }
@@ -430,6 +442,7 @@ $$('.back').forEach(b => b.addEventListener('click', () => {
   AUDIO.click();
   if (b.dataset.to === 'menu') return goMenu();
   if (APP.screen === 'online' && NET.role) { if (NET.role === 'host' && NET.players.length > 1 && !confirm('Si salís se cierra la sala para todos. ¿Salir?')) return; netLeave(); }
+  if (APP.subBack && APP.screen === APP.subBack.from) { const to = APP.subBack.to; APP.subBack = null; if (to === 'settings') renderSettings(); return show(to); } // abierto desde Ajustes: volver a Ajustes
   if (APP.screen === 'settings' && APP.settingsBack === 'pause') return show('pause');
   if (APP.screen === 'career' && CAREER.step && CAREER.step !== 'start') { CAREER.step = 'start'; return renderCareerStart(); }
   goMenu();
@@ -483,34 +496,91 @@ function textOpt(label, cur, onSet, type) {
   d.querySelector('input').oninput = e => onSet(e.target.value);
   return d;
 }
+/* ---------------- PESTAÑAS Y GRUPOS (menús ordenados) ---------------- */
+// agrega una línea de ayuda debajo del nombre de la opción
+function hint(el, txt) { const l = el.querySelector('label'); if (l && txt) { const sm = document.createElement('small'); sm.className = 'hint'; sm.textContent = txt; l.appendChild(sm); } return el; }
+// grupo con título; los elementos vacíos (null/false) se ignoran
+function optGroup(title, ...els) {
+  const g = document.createElement('div'); g.className = 'og';
+  if (title) { const h = document.createElement('h4'); h.textContent = title; g.appendChild(h); }
+  for (const e of els.flat()) if (e) g.appendChild(e);
+  return g;
+}
+// grupo que se abre y se cierra (para opciones avanzadas)
+function optFold(title, open, ...els) {
+  const d = document.createElement('details'); d.className = 'og fold'; if (open) d.open = true;
+  d.innerHTML = `<summary>${title}</summary>`; for (const e of els.flat()) if (e) d.appendChild(e);
+  return d;
+}
+// pestañas: tabs = [[id, 'Texto', () => [elementos]]]; recuerda la última pestaña abierta por clave
+function tabsUI(host, key, tabs, cur) {
+  host.innerHTML = ''; host.classList.add('tabs-host');
+  const bar = document.createElement('div'); bar.className = 'tabbar'; bar.setAttribute('role', 'tablist');
+  const pane = document.createElement('div'); pane.className = 'tabpane';
+  host.append(bar, pane);
+  APP.tabs = APP.tabs || {};
+  const sel = id => {
+    const t = tabs.find(x => x[0] === id) || tabs[0]; APP.tabs[key] = t[0];
+    bar.querySelectorAll('button').forEach(b => { const on = b.dataset.t === t[0]; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    pane.innerHTML = ''; for (const e of [t[2]()].flat()) if (e) pane.appendChild(e);
+    const sc = host.closest('.panel'); if (sc && sc.scrollTop > bar.offsetTop) sc.scrollTop = Math.max(0, bar.offsetTop - 8);
+  };
+  for (const [id, txt] of tabs) { const b = document.createElement('button'); b.dataset.t = id; b.setAttribute('role', 'tab'); b.innerHTML = txt; b.onclick = () => { AUDIO.click(); sel(id); }; bar.appendChild(b); }
+  sel(cur || APP.tabs[key] || tabs[0][0]);
+  return { sel };
+}
+function linkBtn(txt, fn) { const b = document.createElement('button'); b.className = 'linkbtn'; b.innerHTML = txt; b.onclick = () => { AUDIO.click(); fn(); }; return b; }
+
 function renderSettings() {
-  const o = $('#settings-opts'); o.innerHTML = '';
-  o.append(
-    rangeOpt('Volumen general', SET.vol, v => { SET.vol = v; saveSettings(); }),
-    rangeOpt('Volumen motor', SET.eng, v => { SET.eng = v; saveSettings(); }),
-    rangeOpt('Volumen efectos', SET.fx, v => { SET.fx = v; saveSettings(); }),
-    rangeOpt('Volumen música (menú)', SET.music, v => { SET.music = v; saveSettings(); }),
-    segOpt('Efectos de pantalla', [[true, 'Sí'], [false, 'No']], SET.fx2, v => { SET.fx2 = v; saveSettings(); }),
-    segOpt('Espejo retrovisor', [[true, 'Sí'], [false, 'No']], SET.mirror, v => { SET.mirror = v; saveSettings(); }),
-    scModeOpt(),
-    segOpt('Estilo de HUD', [['classic', 'Clásico'], ['wheel', 'Pantalla del volante']], SET.hudStyle || 'classic', v => { SET.hudStyle = v; saveSettings(); }),
-    segOpt('Radio con voz', [[true, 'Sí'], [false, 'No']], SET.voice, v => { SET.voice = v; saveSettings(); }),
-    segOpt('Comentarista', [['off', 'No'], ['text', 'Texto'], ['voice', 'Texto y voz']], SET.comm || 'text', v => { SET.comm = v; saveSettings(); }),
-    segOpt('Mirar con el stick derecho (control)', [[true, 'Sí'], [false, 'No']], SET.freeLook !== false, v => { SET.freeLook = v; saveSettings(); }),
-    segOpt('Resolución dinámica', [[true, 'Sí (recomendado)'], [false, 'No']], SET.dynRes !== false, v => { SET.dynRes = v; saveSettings(); }),
-    segOpt('Calidad gráfica', [['low', 'Baja'], ['mid', 'Media'], ['high', 'Alta'], ['ultra', 'Ultra']], SET.quality, v => { SET.quality = v; saveSettings(); setQuality(v); toast('Calidad ' + { low: 'Baja', mid: 'Media', high: 'Alta', ultra: 'Ultra' }[v] + ' · ' + QDESC[v] + (APP.state === 'menu' ? '' : ' (vegetación y público: al cargar el próximo circuito)')); }),
-    segOpt('Línea ideal', [['off', 'No'], ['corners', 'Curvas'], ['full', 'Completa']], SET.line, v => { SET.line = v; saveSettings(); }),
-    segOpt('Largada', [[true, 'Con embrague (vos manejás las vueltas)'], [false, 'Automática']], SET.clutch !== false, v => { SET.clutch = v; saveSettings(); }),
-    segOpt('Pit stop', [[true, 'Interactivo (salís con la luz verde)'], [false, 'Automático']], SET.pitGame !== false, v => { SET.pitGame = v; saveSettings(); if (APP.race) APP.race.opts.pitGame = v; }),
-    segOpt('Asistencia de frenado', [[true, 'Sí'], [false, 'No']], SET.brakeAssist, v => { SET.brakeAssist = v; saveSettings(); if (APP.race) APP.race.opts.brakeAssist = v || APP.race.rules === 'arcade'; }),
-    segOpt('Unidades', [['kmh', 'km/h'], ['mph', 'mph']], SET.units, v => { SET.units = v; saveSettings(); }),
-    segOpt('Dirección táctil', [['slide', 'Deslizar'], ['buttons', 'Botones'], ['tilt', 'Inclinar']], SET.touchSteer, v => { SET.touchSteer = v; if (v === 'tilt') enableTilt(); saveSettings(); applyTouchMode(); }),
-    rangeOpt('Sensibilidad de inclinación', SET.tiltSens, v => { SET.tiltSens = v; saveSettings(); }),
-    segOpt('Cámara inicial', CAM_MODES.map(m => [m, CAM_NAMES[m]]), SET.cam, v => { SET.cam = v; saveSettings(); }),
-    textOpt('Tu nombre', SET.name, v => { SET.name = v.slice(0, 24) || 'Jugador'; saveSettings(); }),
-    textOpt('Tu número', SET.num, v => { SET.num = clamp(parseInt(v) || 7, 2, 99); saveSettings(); }, 'number'),
-  );
-  { const b = document.createElement('button'); b.textContent = '✋ Mover y agrandar los botones táctiles'; b.style.marginTop = '10px'; b.onclick = () => { AUDIO.click(); openTouchEditor(); }; o.append(b); }
+  const o = $('#settings-opts');
+  const qName = { low: 'Baja', mid: 'Media', high: 'Alta', ultra: 'Ultra' };
+  tabsUI(o, 'settings', [
+    ['drive', '🏎 Manejo', () => [
+      optGroup('Ayudas',
+        hint(segOpt('Asistencia de frenado', [[true, 'Sí'], [false, 'No']], SET.brakeAssist, v => { SET.brakeAssist = v; saveSettings(); if (APP.race) APP.race.opts.brakeAssist = v || APP.race.rules === 'arcade'; }), 'Frena solo si llegás demasiado rápido a una curva.'),
+        hint(segOpt('Línea ideal', [['off', 'No'], ['corners', 'Curvas'], ['full', 'Completa']], SET.line, v => { SET.line = v; saveSettings(); }), 'Marca en el piso por dónde ir y dónde frenar.'),
+        hint(segOpt('Largada', [[true, 'Con embrague'], [false, 'Automática']], SET.clutch !== false, v => { SET.clutch = v; saveSettings(); }), 'Con embrague: mantenés las vueltas del motor en la zona verde y salís cuando se apagan las luces.'),
+        hint(segOpt('Pit stop', [[true, 'Interactivo'], [false, 'Automático']], SET.pitGame !== false, v => { SET.pitGame = v; saveSettings(); if (APP.race) APP.race.opts.pitGame = v; }), 'Interactivo: frenás en la marca y salís con la luz verde.')),
+      optGroup('Carrera',
+        hint(scModeOpt(), 'Qué pasa cuando hay un accidente grave.')),
+    ]],
+    ['screen', '🖥 Pantalla', () => [
+      optGroup('Gráficos',
+        hint(segOpt('Calidad gráfica', [['low', 'Baja'], ['mid', 'Media'], ['high', 'Alta'], ['ultra', 'Ultra']], SET.quality, v => { SET.quality = v; saveSettings(); setQuality(v); toast('Calidad ' + qName[v] + ' · ' + QDESC[v] + (APP.state === 'menu' ? '' : ' (vegetación y público: al cargar el próximo circuito)')); }), 'Si el juego va trabado, bajala.'),
+        hint(segOpt('Resolución dinámica', [[true, 'Sí'], [false, 'No']], SET.dynRes !== false, v => { SET.dynRes = v; saveSettings(); }), 'Baja un poco la resolución cuando el dispositivo no da más. Recomendado.'),
+        hint(segOpt('Efectos de pantalla', [[true, 'Sí'], [false, 'No']], SET.fx2, v => { SET.fx2 = v; saveSettings(); }), 'Desenfoque de velocidad, gotas en la lente y destellos.')),
+      optGroup('En carrera',
+        segOpt('Cámara inicial', CAM_MODES.map(m => [m, CAM_NAMES[m]]), SET.cam, v => { SET.cam = v; saveSettings(); }),
+        segOpt('Estilo de HUD', [['classic', 'Clásico'], ['wheel', 'Pantalla del volante']], SET.hudStyle || 'classic', v => { SET.hudStyle = v; saveSettings(); }),
+        segOpt('Espejo retrovisor', [[true, 'Sí'], [false, 'No']], SET.mirror, v => { SET.mirror = v; saveSettings(); }),
+        segOpt('Unidades', [['kmh', 'km/h'], ['mph', 'mph']], SET.units, v => { SET.units = v; saveSettings(); })),
+    ]],
+    ['sound', '🔊 Sonido', () => [
+      optGroup('Volumen',
+        rangeOpt('General', SET.vol, v => { SET.vol = v; saveSettings(); }),
+        rangeOpt('Motor', SET.eng, v => { SET.eng = v; saveSettings(); }),
+        rangeOpt('Efectos', SET.fx, v => { SET.fx = v; saveSettings(); }),
+        rangeOpt('Música del menú', SET.music, v => { SET.music = v; saveSettings(); })),
+      optGroup('Voces',
+        hint(segOpt('Radio con voz', [[true, 'Sí'], [false, 'No']], SET.voice, v => { SET.voice = v; saveSettings(); }), 'Tu ingeniero te habla por radio.'),
+        hint(segOpt('Comentarista', [['off', 'No'], ['text', 'Texto'], ['voice', 'Texto y voz']], SET.comm || 'text', v => { SET.comm = v; saveSettings(); }), 'Relata lo que pasa en la carrera.')),
+    ]],
+    ['input', '🎮 Controles', () => [
+      optGroup('Control (joystick)',
+        hint(segOpt('Mirar con el stick derecho', [[true, 'Sí'], [false, 'No']], SET.freeLook !== false, v => { SET.freeLook = v; saveSettings(); }), 'Mové la cámara para mirar a los costados.'),
+        linkBtn('⌨️ Cambiar teclas y botones →', () => { APP.subBack = { from: 'controls', to: 'settings' }; renderControls(); show('controls'); })),
+      optGroup('Pantalla táctil',
+        hint(segOpt('Dirección', [['slide', 'Deslizar'], ['buttons', 'Botones'], ['tilt', 'Inclinar']], SET.touchSteer, v => { SET.touchSteer = v; if (v === 'tilt') enableTilt(); saveSettings(); applyTouchMode(); renderSettings(); }), 'Deslizar el dedo, tocar flechas o inclinar el celular.'),
+        SET.touchSteer === 'tilt' ? rangeOpt('Sensibilidad de inclinación', SET.tiltSens, v => { SET.tiltSens = v; saveSettings(); }) : null,
+        linkBtn('✋ Mover y agrandar los botones táctiles →', () => openTouchEditor())),
+    ]],
+    ['me', '👤 Perfil', () => [
+      optGroup('Piloto',
+        hint(textOpt('Tu nombre', SET.name, v => { SET.name = v.slice(0, 24) || 'Jugador'; saveSettings(); }), 'Aparece en el online y en los resultados.'),
+        textOpt('Tu número', SET.num, v => { SET.num = clamp(parseInt(v) || 7, 2, 99); saveSettings(); }, 'number'),
+        APP.settingsBack !== 'pause' ? linkBtn('🎨 Mi auto y casco →', () => { APP.subBack = { from: 'garage', to: 'settings' }; show('garage'); renderLiveryEditor(); }) : null),
+    ]],
+  ]);
 }
 
 /* ---------------- MINIATURAS DE CIRCUITO ---------------- */
@@ -550,7 +620,7 @@ function renderCarInfo() {
    <div class="ci-cols"><div><h4>Piloto · ${d.skill}</h4>${ovrBar('Ritmo', d.skill)}${ovrBar('Consistencia', Math.round(60 + d.cons * 40))}${ovrBar('Agresividad', Math.round(60 + d.agr * 40))}</div>
    <div><h4>Auto · OVR ${carOVR(tm)}</h4>${ovrBar('Motor', tm.pe)}${ovrBar('Aerodinámica', tm.pa)}${ovrBar('Chasis', tm.pc)}</div></div>`;
 }
-function openSetup(mode) {
+function openSetup(mode, tab) {
   APP.setupMode = mode;
   $('#setup-title').textContent = mode === 'tt' ? 'Contrarreloj' : mode === 'train' ? '🎓 Entrenamiento de frenada' : mode === 'director' ? '🎧 Director de equipo · elegí tu equipo' : 'Carrera rápida';
   const tl = $('#track-list'); tl.innerHTML = '';
@@ -558,7 +628,7 @@ function openSetup(mode) {
     const T = trackPreview(td), best = LS.get('tt_' + td.id, null);
     const c = document.createElement('div'); c.className = 'card' + (QS.track === td.id ? ' sel' : '');
     c.innerHTML = `<canvas></canvas><div class="t">${flagHTML(td.id)} ${td.gp.replace('Gran Premio de la ', 'GP ').replace('Gran Premio de ', 'GP ')}</div><div class="s">${td.name} · ${(T.L / 1000).toFixed(2)} km${best ? ' · ⏱ ' + fmtT(best.t) : ''}</div>`;
-    c.onclick = () => { QS.track = td.id; $$('#track-list .card').forEach(x => x.classList.remove('sel')); c.classList.add('sel'); AUDIO.click(); if (APP.setupMode === 'tt' && APP.ghostOptsDraw) APP.ghostOptsDraw(); };
+    c.onclick = () => { QS.track = td.id; $$('#track-list .card').forEach(x => x.classList.remove('sel')); c.classList.add('sel'); AUDIO.click(); if (APP.setupMode === 'tt' && APP.ghostOptsDraw) APP.ghostOptsDraw(); setupSummary(); };
     tl.appendChild(c); requestAnimationFrame(() => drawTrackThumb(c.querySelector('canvas'), T));
   });
   const dl = $('#driver-list'); dl.innerHTML = '';
@@ -566,54 +636,82 @@ function openSetup(mode) {
     const tm = teamById(d.team);
     const el = document.createElement('div'); el.className = 'drv' + (QS.driver === d.id ? ' sel' : '');
     el.innerHTML = `<div class="bar" style="background:${tm.c1}"></div><div class="n">${d.num}</div><div style="flex:1">${d.short}<small>${tm.name}</small></div><div class="ovr" title="OVR: piloto ${d.skill} · auto ${carOVR(tm)}">${overall(d, tm)}</div>`;
-    el.onclick = () => { QS.driver = d.id; $$('#driver-list .drv').forEach(x => x.classList.remove('sel')); el.classList.add('sel'); AUDIO.click(); renderCarInfo(); };
+    el.onclick = () => { QS.driver = d.id; $$('#driver-list .drv').forEach(x => x.classList.remove('sel')); el.classList.add('sel'); AUDIO.click(); renderCarInfo(); setupSummary(); };
     dl.appendChild(el);
   });
   renderCarInfo();
   const o = $('#setup-opts'); o.innerHTML = '';
-  if (mode === 'director') {
-    if (!['sim', 'random', 'back'].includes(QS.grid)) QS.grid = 'sim';
-    const i = document.createElement('p'); i.className = 'mut'; i.innerHTML = 'No manejás: elegí un piloto y vas a dirigir a él y a su compañero desde el muro. Decidís cuándo paran, qué gomas ponen, el modo del motor y las órdenes de equipo.'; o.append(i);
-    o.append(segOpt('Vueltas', [[5, '5'], [8, '8'], [12, '12'], [20, '20']], [5, 8, 12, 20].includes(QS.laps) ? QS.laps : 8, v => QS.laps = v),
-      segOpt('Largada', [['sim', 'Simular quali'], ['random', 'Aleatoria'], ['back', 'Desde el fondo']], QS.grid, v => QS.grid = v));
-    if (![5, 8, 12, 20].includes(QS.laps)) QS.laps = 8;
-  }
-  if (mode === 'race') {
-    o.append(rulesPicker(QS.rules || 'sim', (k, set) => { QS.rules = k; Object.assign(QS, set); const y = o.scrollTop; openSetup(mode); $('#setup-opts').scrollTop = y; }));
-    const eras = [['modern', 'Actual'], ['60s', 'Leyendas 60s'], ['80s', 'Turbo 80s'], ['90s', 'V10 90s']]; if (protoUnlocked()) eras.push(['proto', '🚀 Prototipos del futuro']); else if (QS.era === 'proto') QS.era = 'modern';
-    o.append(
-      segOpt('Vueltas', [[3, '3'], [5, '5'], [8, '8'], [12, '12'], [20, '20']], QS.laps, v => QS.laps = v),
-      segOpt('Largada', [['weekend', 'Fin de semana (FP · Q1-Q3)'], ['quali', 'Clasificar'], ['sim', 'Simular quali'], ['random', 'Aleatoria'], ['back', 'Desde el fondo']], QS.grid, v => QS.grid = v),
-      segOpt('Sprint (fin de semana)', [[false, 'No'], [true, 'Sí']], !!QS.sprint, v => QS.sprint = v),
-      segOpt('Época', eras, QS.era || 'modern', v => QS.era = v),
-      segOpt('Dificultad IA', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil'], ['legend', 'Leyenda']], QS.diff, v => QS.diff = v),
-    );
-  }
-  if (mode === 'tt') o.append(ghostOpts());
-  if (mode === 'train') { const i = document.createElement('p'); i.className = 'mut'; i.innerHTML = 'Hay conos naranjas donde conviene empezar a frenar en cada curva fuerte. Después de cada curva te decimos si frenaste <b>tarde</b>, <b>temprano</b> o <b>justo</b>, y la velocidad de paso. Sin rivales ni cronómetro de récord.'; o.append(i); }
+  const info = html => { const i = document.createElement('p'); i.className = 'mut og-info'; i.innerHTML = html; return i; };
   QS.setup = QS.setup || { wing: 0, diff: 0, susp: 0 };
-  o.append(
-    segOpt('Setup · alerones', [[-1, 'Poca carga (+punta)'], [0, 'Medio'], [1, 'Mucha carga (+curva)']], QS.setup.wing, v => QS.setup.wing = v),
-    segOpt('Setup · diferencial', [[-1, 'Abierto (gira más)'], [0, 'Medio'], [1, 'Cerrado (+tracción)']], QS.setup.diff, v => QS.setup.diff = v),
-    segOpt('Setup · suspensión', [[-1, 'Blanda (pianos)'], [0, 'Media'], [1, 'Dura (+agarre)']], QS.setup.susp, v => QS.setup.susp = v),
-  );
-  o.append(
+  const weather = () => optGroup('Condiciones',
     segOpt('Clima', [['dry', '☀️ Seco'], ['cloudy', '☁️ Nublado'], ['light', '🌦 Lluvia'], ['heavy', '⛈ Tormenta'], ...(mode === 'race' ? [['variable', '🔀 Variable']] : [])], QS.weather, v => QS.weather = v),
     segOpt('Horario', [['auto', 'Auto'], ['day', 'Día'], ['sunset', 'Atardecer'], ['night', 'Noche'], ['dusk', 'Atardecer → noche']], QS.tod, v => QS.tod = v),
-  );
-  if (mode === 'race') o.append(
-    segOpt('Neumático inicial', [['auto', 'Auto'], ['S', 'Blando'], ['M', 'Medio'], ['H', 'Duro'], ['I', 'Inter'], ['W', 'Lluvia']], QS.tyre, v => QS.tyre = v),
-    segOpt('Desgaste', [['off', 'No'], ['fast', 'Acelerado'], ['real', 'Realista']], QS.wear, v => QS.wear = v),
-    scModeOpt(),
-    segOpt('Vuelta de formación', [[true, 'Sí'], [false, 'No']], QS.formation !== false, v => QS.formation = v),
-    segOpt('Fallas mecánicas', [['off', 'No'], ['rare', 'Raras'], ['often', 'Frecuentes']], QS.failures || 'rare', v => QS.failures = v),
-    segOpt('Viento', [[true, 'Sí'], [false, 'No']], QS.wind !== false, v => QS.wind = v),
-    segOpt('Punto por vuelta rápida', [[false, 'No (reglamento 2025)'], [true, 'Sí (2019-2024)']], !!QS.flPoint, v => QS.flPoint = v),
-    ...(QS.rules === 'arcade' ? [] : [segOpt('Daños', [['off', 'No'], ['visual', 'Visuales'], ['real', 'Realistas']], QS.damage, v => QS.damage = v)]),
-  );
+    mode === 'race' ? hint(segOpt('Viento', [[true, 'Sí'], [false, 'No']], QS.wind !== false, v => QS.wind = v), 'Con viento de frente o de cola cambia la velocidad en las rectas.') : null);
+  const carSetup = open => optFold('🔧 Puesta a punto del auto', open,
+    hint(segOpt('Alerones', [[-1, 'Poca carga'], [0, 'Medio'], [1, 'Mucha carga']], QS.setup.wing, v => QS.setup.wing = v), 'Poca carga: más rápido en recta. Mucha: más agarre en curva.'),
+    hint(segOpt('Diferencial', [[-1, 'Abierto'], [0, 'Medio'], [1, 'Cerrado']], QS.setup.diff, v => QS.setup.diff = v), 'Abierto: gira más. Cerrado: más tracción al salir.'),
+    hint(segOpt('Suspensión', [[-1, 'Blanda'], [0, 'Media'], [1, 'Dura']], QS.setup.susp, v => QS.setup.susp = v), 'Blanda: mejor sobre pianos. Dura: más agarre.'),
+    mode === 'race' ? segOpt('Neumático inicial', [['auto', 'Auto'], ['S', 'Blando'], ['M', 'Medio'], ['H', 'Duro'], ['I', 'Inter'], ['W', 'Lluvia']], QS.tyre, v => QS.tyre = v) : null);
+  if (mode === 'director') {
+    if (!['sim', 'random', 'back'].includes(QS.grid)) QS.grid = 'sim';
+    if (![5, 8, 12, 20].includes(QS.laps)) QS.laps = 8;
+    o.append(info('No manejás: elegí un piloto y vas a dirigir a él y a su compañero desde el muro. Decidís cuándo paran, qué gomas ponen, el modo del motor y las órdenes de equipo.'),
+      optGroup('Carrera',
+        segOpt('Vueltas', [[5, '5'], [8, '8'], [12, '12'], [20, '20']], QS.laps, v => QS.laps = v),
+        segOpt('Largada', [['sim', 'Simular quali'], ['random', 'Aleatoria'], ['back', 'Desde el fondo']], QS.grid, v => QS.grid = v)),
+      weather(), carSetup(false));
+  }
+  if (mode === 'race') {
+    const eras = [['modern', 'Actual'], ['60s', 'Leyendas 60s'], ['80s', 'Turbo 80s'], ['90s', 'V10 90s']]; if (protoUnlocked()) eras.push(['proto', '🚀 Prototipos del futuro']); else if (QS.era === 'proto') QS.era = 'modern';
+    o.append(
+      rulesPicker(QS.rules || 'sim', (k, set) => { QS.rules = k; Object.assign(QS, set); const pn = $('#s-setup .st-pane[data-pane=opts]'), y = pn.scrollTop; openSetup(mode, 'opts'); pn.scrollTop = y; }),
+      optGroup('Carrera',
+        segOpt('Vueltas', [[3, '3'], [5, '5'], [8, '8'], [12, '12'], [20, '20']], QS.laps, v => QS.laps = v),
+        hint(segOpt('Largada', [['weekend', 'Fin de semana'], ['quali', 'Clasificar'], ['sim', 'Simular quali'], ['random', 'Aleatoria'], ['back', 'Desde el fondo']], QS.grid, v => { QS.grid = v; const pn = $('#s-setup .st-pane[data-pane=opts]'), y = pn.scrollTop; openSetup(mode, 'opts'); pn.scrollTop = y; }), 'Fin de semana: prácticas, clasificación Q1-Q3 y carrera.'),
+        QS.grid === 'weekend' ? segOpt('Sprint', [[false, 'No'], [true, 'Sí']], !!QS.sprint, v => QS.sprint = v) : null,
+        segOpt('Dificultad de la IA', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil'], ['legend', 'Leyenda']], QS.diff, v => QS.diff = v),
+        hint(segOpt('Época', eras, QS.era || 'modern', v => QS.era = v), 'Autos y pilotos de otras épocas (vos corrés con tu piloto).')),
+      weather(), carSetup(false),
+      optFold('⚖️ Reglamento y realismo', false,
+        QS.rules === 'arcade' ? null : hint(segOpt('Daños', [['off', 'No'], ['visual', 'Visuales'], ['real', 'Realistas']], QS.damage, v => QS.damage = v), 'Realistas: un choque fuerte te puede dejar afuera.'),
+        segOpt('Desgaste de neumáticos', [['off', 'No'], ['fast', 'Acelerado'], ['real', 'Realista']], QS.wear, v => QS.wear = v),
+        segOpt('Fallas mecánicas', [['off', 'No'], ['rare', 'Raras'], ['often', 'Frecuentes']], QS.failures || 'rare', v => QS.failures = v),
+        hint(scModeOpt(), 'Qué pasa cuando hay un accidente grave.'),
+        segOpt('Vuelta de formación', [[true, 'Sí'], [false, 'No']], QS.formation !== false, v => QS.formation = v),
+        segOpt('Punto por vuelta rápida', [[false, 'No (2025)'], [true, 'Sí (2019-2024)']], !!QS.flPoint, v => QS.flPoint = v)),
+    );
+  }
+  if (mode === 'tt') o.append(optGroup('Fantasma', ghostOpts()), weather(), carSetup(true));
+  if (mode === 'train') o.append(info('Hay conos naranjas donde conviene empezar a frenar en cada curva fuerte. Después de cada curva te decimos si frenaste <b>tarde</b>, <b>temprano</b> o <b>justo</b>, y la velocidad de paso. Sin rivales ni cronómetro de récord.'), weather(), carSetup(true));
+  $('#st-driver-t').textContent = mode === 'director' ? '🎧 Equipo' : '🧑‍✈️ Piloto';
+  setupTab(tab || APP.stTab || 'track');
+  setupSummary();
   $('#driver-pick').classList.toggle('hidden', false);
   show('setup');
 }
+// pestañas de la configuración (Circuito · Piloto · Opciones)
+function setupTab(t) {
+  APP.stTab = t;
+  $$('#s-setup .st-tabs button').forEach(b => { const on = b.dataset.st === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $$('#s-setup .st-pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t));
+  const pn = $(`#s-setup .st-pane[data-pane=${t}]`); if (pn) pn.scrollTop = 0;
+  if (t === 'track') { const sel = $('#track-list .card.sel'); if (sel && pn) requestAnimationFrame(() => { const r = sel.getBoundingClientRect(), pr = pn.getBoundingClientRect(); if (r.bottom > pr.bottom - 80) pn.scrollTop += r.top - pr.top - pr.height / 2 + r.height / 2; }); }
+  if (t === 'driver') { const sel = $('#driver-list .drv.sel'); if (sel && pn) requestAnimationFrame(() => { const r = sel.getBoundingClientRect(), pr = pn.getBoundingClientRect(); if (r.bottom > pr.bottom - 80) pn.scrollTop += r.top - pr.top - pr.height / 2 + r.height / 2; }); }
+}
+$$('#s-setup .st-tabs button').forEach(b => b.onclick = () => { AUDIO.click(); setupTab(b.dataset.st); });
+function setupSummary() {
+  const td = TRACKS.find(t => t.id === QS.track), d = DRIVERS.find(x => x.id === QS.driver), m = APP.setupMode;
+  const tName = td ? td.gp.replace('Gran Premio de la ', 'GP ').replace('Gran Premio de ', 'GP ') : '';
+  const dName = d ? (m === 'director' ? teamById(d.team).name : d.short) : '';
+  $('#st-track').textContent = tName; $('#st-driver').textContent = dName;
+  const wx = { dry: '☀️', cloudy: '☁️', light: '🌦', heavy: '⛈', variable: '🔀' }[QS.weather] || '';
+  const r = RULE_PRESETS[QS.rules || 'sim'] || RULE_PRESETS.sim;
+  const opt = m === 'race' ? `${QS.laps} vueltas · ${r.ico} ${r.name}` : m === 'director' ? `${QS.laps} vueltas` : m === 'tt' ? 'Vueltas libres' : 'Práctica';
+  $('#st-opts').textContent = opt + ' · ' + wx;
+  const e = x => String(x).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]);
+  $('#st-sum').innerHTML = `${td ? flagHTML(td.id) + ' <b>' + e(tName) + '</b>' : ''} · ${e(dName)}<br><span class="mut">${e(opt)} · ${wx}</span>`;
+}
+$('#s-setup .panel').addEventListener('click', ev => { if (ev.target.closest('#setup-opts')) setTimeout(setupSummary, 0); });
 $('#setup-go').onclick = () => {
   AUDIO.init(); AUDIO.click(); if (IS_TOUCH) goFullscreen(); if (SET.touchSteer === 'tilt') enableTilt(); LS.set('quick', QS);
   const drv = DRIVERS.find(d => d.id === QS.driver);

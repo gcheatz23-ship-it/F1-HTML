@@ -974,7 +974,8 @@ function carFarMesh(g, body, wheels, team, driver, skip) {
     if (!o.isMesh || skip.includes(o) || wheelHi.has(o) || !o.geometry.attributes.normal) return;
     for (let q = o; q && q !== body; q = q.parent) if (!q.visible && !lowWheel(q)) return;
     const m = o.material; parts.push({ geo: o.geometry, m: new THREE.Matrix4().copy(inv).multiply(o.matrixWorld) });
-    cols.push(m.map ? c1 : (m.color ? m.color.clone() : new THREE.Color('#222')));
+    // las cubiertas también tienen textura (franja del compuesto): van negras, no del color del equipo
+    cols.push(lowWheel(o) ? TYRE_FAR : m.map ? c1 : (m.color ? m.color.clone() : new THREE.Color('#222')));
   });
   function lowWheel(q) { return q.isMesh && (q.geometry === CAR_GEO.wheelFLo || q.geometry === CAR_GEO.wheelRLo); }
   const geo = mergeGeos(parts), n = geo.attributes.position.count, col = new Float32Array(n * 3);
@@ -983,7 +984,7 @@ function carFarMesh(g, body, wheels, team, driver, skip) {
   const mesh = new THREE.Mesh(geo, CAR_FAR_MAT || (CAR_FAR_MAT = new THREE.MeshLambertMaterial({ vertexColors: true })));
   mesh.visible = false; mesh.userData.far = true; return mesh;
 }
-let CAR_FAR_MAT = null;
+let CAR_FAR_MAT = null; const TYRE_FAR = new THREE.Color('#1b1c1f').convertSRGBToLinear();
 /* ---------- v1.5: nivel de detalle de los autos según la distancia a la cámara ---------- */
 function carLOD(m, u) {
   const L = u.lod; if (!L || !GFX.camera) return;

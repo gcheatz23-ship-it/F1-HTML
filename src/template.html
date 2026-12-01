@@ -158,23 +158,17 @@
 
   <!-- Configuración de carrera rápida / contrarreloj -->
   <section id="s-setup" class="screen hidden">
-    <div class="panel wide">
+    <div class="panel wide setup-panel">
       <header><button class="back">←</button><h2 id="setup-title">Carrera rápida</h2></header>
-      <div class="setup-grid">
-        <div>
-          <h3>Circuito</h3>
-          <div id="track-list" class="cards"></div>
-        </div>
-        <div>
-          <div id="driver-pick">
-            <h3>Tu piloto</h3>
-            <div id="driver-list" class="drivers"></div>
-            <div id="car-info"></div>
-          </div>
-          <div class="opts" id="setup-opts"></div>
-          <button id="setup-go" class="cta">LARGAR ▶</button>
-        </div>
+      <div class="tabbar st-tabs" role="tablist">
+        <button data-st="track" role="tab"><span>🗺️ Circuito</span><small id="st-track"></small></button>
+        <button data-st="driver" role="tab"><span id="st-driver-t">🧑‍✈️ Piloto</span><small id="st-driver"></small></button>
+        <button data-st="opts" role="tab"><span>⚙️ Opciones</span><small id="st-opts"></small></button>
       </div>
+      <div class="st-pane" data-pane="track"><div id="track-list" class="cards"></div></div>
+      <div class="st-pane" data-pane="driver"><div id="driver-pick"><div id="driver-list" class="drivers"></div><div id="car-info"></div></div></div>
+      <div class="st-pane" data-pane="opts"><div class="opts" id="setup-opts"></div></div>
+      <div class="st-foot"><div id="st-sum"></div><button id="setup-go" class="cta">LARGAR ▶</button></div>
     </div>
   </section>
 
@@ -208,8 +202,9 @@
     <div class="panel wide" style="width:min(900px,100%)">
       <header><button class="back">←</button><h2>Controles</h2></header>
       <div id="pad-status" class="mut" style="margin-bottom:8px"></div>
-      <div id="controls-body"></div>
       <div class="opts" id="controls-opts"></div>
+      <h3>Teclas y botones</h3>
+      <div id="controls-body"></div>
       <div class="actions"><button id="ctl-reset">Restaurar controles por defecto</button></div>
     </div>
   </section>
@@ -218,16 +213,20 @@
   <section id="s-pause" class="screen hidden overlay">
     <div class="panel small">
       <h2>Pausa</h2>
-      <div class="col">
-        <button id="p-resume" class="cta">Continuar</button>
-        <button id="p-replay">🎬 Repetición instantánea</button>
-        <button id="p-photo">📷 Modo foto</button>
-        <button id="p-tel">📈 Telemetría</button>
-        <button id="p-restart">Reiniciar sesión</button>
-        <button id="p-settings">Ajustes</button>
-        <button id="p-quit">Abandonar sesión</button>
+      <div class="pz">
+        <button id="p-resume" class="cta">▶ Continuar</button>
+        <div class="pz-tools">
+          <button id="p-replay"><span>🎬</span>Repetición</button>
+          <button id="p-photo"><span>📷</span>Foto</button>
+          <button id="p-tel"><span>📈</span>Telemetría</button>
+          <button id="p-settings"><span>⚙️</span>Ajustes</button>
+        </div>
+        <div class="pz-end">
+          <button id="p-restart">↻ Reiniciar sesión</button>
+          <button id="p-quit" class="pz-quit">Abandonar</button>
+        </div>
       </div>
-      <h4 class="mut" style="margin:14px 0 6px">Controles</h4><div id="pause-binds"></div>
+      <details class="og fold pz-binds"><summary>⌨️ Ver controles</summary><div id="pause-binds"></div></details>
     </div>
   </section>
 

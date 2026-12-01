@@ -2,6 +2,58 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.8 — Menús ordenados
+
+Todas las pantallas, salvo el menú principal (que ya se había ordenado en la v1.6), quedaron más limpias y fáciles de recorrer.
+
+### Ajustes
+- Antes eran 23 opciones en una sola lista. Ahora están en **5 pestañas**:
+  - 🏎 **Manejo:** ayudas y neutralización.
+  - 🖥 **Pantalla:** gráficos y lo que se ve en carrera.
+  - 🔊 **Sonido:** volúmenes y voces.
+  - 🎮 **Controles:** joystick y pantalla táctil.
+  - 👤 **Perfil:** nombre, número y auto.
+- Cada opción tiene abajo una explicación corta de lo que hace.
+- **Accesos directos:**
+  - a **Cambiar teclas y botones**, al editor de botones táctiles y a **Mi auto y casco**;
+  - al volver, regresás a Ajustes y no al menú principal.
+- La sensibilidad de inclinación solo aparece si elegiste manejar inclinando el celular.
+
+### Carrera rápida, Contrarreloj, Frenada y Director de equipo
+- **Tres pestañas:** Circuito · Piloto (Equipo en Director) · Opciones. Cada pestaña muestra lo que elegiste, por ejemplo "GP Argentina", "Colapinto" o "5 vueltas · Arcade".
+- **Barra fija abajo** con el resumen de la partida y el botón **LARGAR**. Ya no hay que bajar hasta el final para empezar.
+- El encabezado y las pestañas no se mueven: solo se desplaza la lista.
+- **Opciones agrupadas:**
+  - Reglas;
+  - Carrera;
+  - Condiciones;
+  - 🔧 Puesta a punto del auto (plegada);
+  - ⚖️ Reglamento y realismo (plegada).
+- La opción de sprint solo aparece si elegís fin de semana completo.
+- En el celular, la lista de pilotos de Contrarreloj ya no se sale de la pantalla.
+
+### Controles
+- Arriba, las opciones de manejo; los ajustes finos del joystick quedan plegados.
+- La tabla de teclas está dividida en secciones:
+  - 🏎 Manejo;
+  - 🔧 Box y estrategia;
+  - 📷 Cámara y pantalla;
+  - ⏸ General.
+
+### Pausa
+- **Continuar** grande.
+- Una fila de íconos: Repetición · Foto · Telemetría · Ajustes.
+- Abajo, Reiniciar y **Abandonar** (en rojo, para no tocarlo sin querer).
+- La lista de controles quedó plegada en "Ver controles". Ahora entra entera en el celular.
+
+### Control (joystick)
+- Las secciones plegables también se abren con el control.
+
+### Arreglo
+- **Ruedas de los autos lejanos:** las ruedas de los rivales que están lejos se veían del color de la carrocería.
+  - **Causa:** cuando un auto está lejos se dibuja como una sola pieza, y a las piezas con textura se les ponía el color del equipo, pensando que eran la carrocería pintada. Las cubiertas también tienen textura (la franja del compuesto), así que quedaban pintadas.
+  - **Ahora:** las cubiertas son negras de cerca y de lejos, en los 10 equipos.
+
 ## v1.7 — Reglas por partida: Arcade, Normal o Simulación
 
 Arriba de la configuración de la **Carrera rápida** y de la sala **Online** hay un selector nuevo, "Reglas de la partida". Cada opción ajusta varias cosas de una vez. Después se puede cambiar cualquier opción suelta.

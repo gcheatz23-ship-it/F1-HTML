@@ -626,3 +626,77 @@ body.director #t-drs,body.director #t-ers,body.director #t-ersm,body.director #t
 .rules-row button.on{background:var(--red);border-color:var(--red)}
 .rules-txt{margin:0;font-size:13px;opacity:.8;line-height:1.35}
 @media (max-height:520px){.rules-pick{padding:6px 8px;gap:5px}.rules-row button{padding:6px 6px;font-size:13px}.rules-row button span{font-size:16px}.rules-txt{font-size:12px}}
+/* ===== v1.8: menús ordenados (pestañas, grupos y barra fija) ===== */
+.tabbar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;position:sticky;top:-18px;z-index:3;margin:0 -22px 12px;padding:8px 22px;background:linear-gradient(var(--bg) 80%,rgba(12,14,20,0));backdrop-filter:blur(8px)}
+.tabbar::-webkit-scrollbar{display:none}
+.tabbar button{flex:0 0 auto;padding:8px 14px;font-size:15px;border-radius:999px;background:transparent;border-color:var(--line);white-space:nowrap}
+.tabbar button.on{background:var(--txt);color:#0c0e14;border-color:var(--txt)}
+.tabpane{display:flex;flex-direction:column;gap:14px}
+.og{display:flex;flex-direction:column;gap:6px}
+.og>h4,.og.fold>summary{margin:0 0 2px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:800}
+.og.fold{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.og.fold>summary{cursor:pointer;list-style:none;font-size:14px;letter-spacing:.3px;text-transform:none;color:var(--txt);padding:4px 2px;display:flex;align-items:center;gap:6px}
+.og.fold>summary::-webkit-details-marker{display:none}
+.og.fold>summary::after{content:'▾';margin-left:auto;color:var(--mut);transition:.15s}
+.og.fold:not([open])>summary::after{transform:rotate(-90deg)}
+.og.fold[open]>summary{margin-bottom:6px}
+.og-info{margin:0;font-size:14px;line-height:1.4}
+.opt label small.hint{display:block;font-weight:400;font-size:12px;color:var(--mut);margin-top:2px;line-height:1.3;max-width:40ch}
+.opt .seg{flex-wrap:wrap;justify-content:flex-end}
+.linkbtn{background:transparent;border:1px dashed var(--line);text-align:left;font-size:14px;padding:9px 12px}
+.linkbtn:hover{border-color:var(--txt)}
+#s-settings .panel{width:min(680px,100%)}
+#s-settings #settings-opts{margin-top:0}
+/* configuración de partida */
+.setup-panel{display:flex;flex-direction:column;padding-bottom:0}
+.st-tabs button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:10px;padding:7px 14px;min-width:150px}
+.st-tabs button small{font-size:12px;font-weight:500;opacity:.7;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.st-tabs button small:empty{display:none}
+.st-pane{flex:1}
+.st-pane[data-pane=opts] #setup-opts{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;align-items:start}
+#setup-opts>.rules-pick,#setup-opts>.og-info{grid-column:1/-1}
+#driver-pick{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+#driver-pick .drivers{max-height:none;overflow:visible;padding:0}
+#driver-pick #car-info{margin-top:0;position:sticky;top:60px}
+.st-foot{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;gap:14px;margin:12px -22px 0;padding:10px 22px 12px;background:linear-gradient(rgba(12,14,20,0),var(--bg) 25%);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+#st-sum{flex:1;min-width:0;font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#st-sum .flag{vertical-align:-2px}
+.st-foot #setup-go{width:auto;margin:0;min-width:200px}
+@media (max-width:860px){#driver-pick{grid-template-columns:1fr}#driver-pick #car-info{position:static}.st-pane[data-pane=opts] #setup-opts{grid-template-columns:1fr}}
+@media (max-height:520px){
+  .tabbar{top:-10px;margin:0 -14px 8px;padding:5px 14px}.tabbar button{padding:5px 11px;font-size:13px}
+  .st-tabs button{min-width:0;padding:4px 11px}.st-tabs button small{font-size:11px}
+  .st-foot{margin:8px -14px 0;padding:6px 14px 8px}.st-foot #setup-go{min-width:150px}#st-sum{font-size:12px}
+  #driver-pick{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}#driver-pick #car-info{position:sticky;top:50px}
+  .opt label small.hint{font-size:11px}
+}
+/* tabla de controles por secciones */
+.binds tr.grp td{padding:14px 0 4px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:800;border:0}
+#controls-opts{margin-top:4px}
+.setup-panel>*{flex-shrink:0}
+.tabbar{flex-shrink:0;overflow-y:hidden}
+
+/* la configuración no se desplaza entera: encabezado, pestañas y LARGAR quedan fijos y solo se mueve el contenido */
+.setup-panel{overflow:hidden;height:min(860px,calc(100vh - 32px))}
+.setup-panel .tabbar{position:static;margin:0 0 10px;padding:2px 0;background:none;backdrop-filter:none}
+.setup-panel>.st-pane{flex:1 1 auto;min-height:0;overflow:auto;margin:0 -22px;padding:2px 22px 12px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.setup-panel>.st-pane.hidden{display:none}
+.setup-panel .st-foot{position:static;margin:0 -22px;background:var(--bg)}
+#driver-pick #car-info{top:0}
+@media (max-height:520px){.setup-panel{height:calc(100vh - 16px)}.setup-panel .tabbar{margin:0 0 6px}.setup-panel>.st-pane{margin:0 -14px;padding:2px 14px 8px}.setup-panel .st-foot{margin:0 -14px}}
+@media (max-height:360px){.setup-panel header{margin-bottom:4px;padding-bottom:4px}.setup-panel header h2{font-size:17px}.setup-panel header .back{padding:4px 10px}.st-tabs button small{display:none}#st-sum .mut{display:none}#st-sum br{display:none}.st-foot{padding:5px 14px 6px}.st-foot #setup-go{padding:7px 16px;font-size:16px}}
+
+/* menú de pausa ordenado */
+#s-pause .panel{width:min(460px,100%)}
+#s-pause h2{margin:0 0 12px}
+.pz{display:flex;flex-direction:column;gap:10px}
+.pz #p-resume{width:100%;font-size:22px;padding:13px}
+.pz-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px}
+.pz-tools button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;font-size:13px}
+.pz-tools button span{font-size:22px;line-height:1}
+.pz-end{display:grid;grid-template-columns:1fr auto;gap:8px}
+.pz-end button{font-size:14px;padding:9px 12px}
+.pz-quit{background:transparent;border-color:rgba(225,6,0,.55);color:#ff6b66}
+.pz-quit:hover{background:rgba(225,6,0,.15)}
+.pz-binds{margin-top:12px}
+@media (max-height:520px){#s-pause .panel{width:min(560px,100%)}#s-pause h2{margin:0 0 8px;font-size:20px}.pz{gap:7px}.pz #p-resume{padding:9px;font-size:18px}.pz-tools button{padding:6px 4px;font-size:12px}.pz-tools button span{font-size:18px}.pz-end button{padding:7px 10px}}
