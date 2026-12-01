@@ -2,6 +2,39 @@
 
 Todas las versiones publicadas del juego. Las más nuevas, arriba.
 
+## v1.7 — Reglas por partida: Arcade, Normal o Simulación
+
+Arriba de la configuración de la **Carrera rápida** y de la sala **Online** hay un selector nuevo, "Reglas de la partida". Cada opción ajusta varias cosas de una vez. Después se puede cambiar cualquier opción suelta.
+
+| | 🕹 Arcade | 🏁 Normal | 🎯 Simulación |
+|---|---|---|---|
+| Daños | No | Visuales | Realistas |
+| Choques entre autos | Suaves: no hacen trompo ni rompen nada | Normales | Normales |
+| Sanciones | Solo límites de pista | Todas | Todas |
+| Desgaste de neumáticos | No | Acelerado | Realista |
+| Fallas mecánicas | No | No | Raras |
+| Vuelta de formación | No | No | Sí |
+| Frenado asistido | Siempre activo | Según Ajustes | Según Ajustes |
+| Largada con embrague | No (sale sola) | Según Ajustes | Según Ajustes |
+
+### Arcade, en detalle
+- **Choques:** chocar contra otro auto o contra el muro no rompe nada. No se pierden ruedas ni alerones, y el auto no queda fuera de carrera.
+- **Toques entre autos:** empujan mucho menos y no hacen trompo.
+- **Sin sanciones por:**
+  - provocar choques;
+  - salida en falso;
+  - exceso de velocidad en el pit lane;
+  - banderas azules;
+  - Safety Car o VSC;
+  - la regla de los dos compuestos.
+
+  Tampoco hay descalificaciones.
+- **Se mantienen los límites de pista:**
+  - 3 advertencias y después +5 s;
+  - en clasificación se borra la vuelta;
+  - si ganás un puesto por fuera de la pista, hay que devolverlo.
+- **Online:** el host elige las reglas en la sala. Los invitados ven cuáles se van a usar, y valen igual para todos.
+
 ## v1.6 — Menú más limpio, mirar con el stick y objetos sólidos
 
 ### Menú principal

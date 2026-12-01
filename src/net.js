@@ -10,7 +10,7 @@
 const NET_VER = 1, NET_PREFIX = 'f1gp3d-v1-', NET_MAX = 8, NET_HZ_HOST = 12, NET_HZ_CLIENT = 20;
 const NET = { role: null, peer: null, conns: new Map(), host: null, code: null, players: [], cfg: null, local: null, status: '', busy: false, race: null, ready: new Set(), sendT: 0, wxT: 0, ldT: null, results: null, inRace: false, myId: 'host' };
 const NET_TYRES = 'SMHIW', NET_PIT = [null, 'in', 'stop', 'out'];
-function netDefaultCfg() { return { track: QS.track || 'mon', laps: 5, weather: 'dry', tod: 'auto', diff: 'normal', ai: true, grid: 'sim', damage: 'real', wear: 'fast' }; }
+function netDefaultCfg() { return { track: QS.track || 'mon', laps: 5, weather: 'dry', tod: 'auto', diff: 'normal', ai: true, grid: 'sim', damage: 'real', wear: 'fast', rules: 'sim' }; }
 function netShort(name) { const w = String(name || 'Jugador').trim().split(/\s+/), ok = w.filter(x => x.length >= 3 && !/^\d+$/.test(x)), num = /^\d+$/.test(w[w.length - 1]) ? w[w.length - 1] : ''; return ((ok[ok.length - 1] || w[0] || 'Jugador').slice(0, 10) + num).slice(0, 12); }
 function netClean(name) { return String(name || '').replace(/[<>&"]/g, '').trim().slice(0, 24) || 'Jugador'; }
 
@@ -180,7 +180,7 @@ function netStartRace() {
   for (const h of NET.players) { const d = drivers.find(x => x.id === h.driver); if (d) { d.name = h.name; d.short = netShort(h.name); d.human = h.id; } }
   const field = C.ai ? drivers : drivers.filter(d => d.human);
   const teams = TEAMS.map(t => Object.assign({}, t, { reliability: 0.85, pitCrew: 0.4 + (t.perf - 78) / 40 }));
-  const base = { kind: 'online', track: C.track, laps: C.laps, weather: C.weather, tod: C.tod, diff: C.diff, wear: C.wear, damage: C.damage, tyre: 'auto', formation: false, failures: 'rare', wind: true, teams, drivers: field, mode: 'race' };
+  const base = { kind: 'online', rules: C.rules || 'sim', track: C.track, laps: C.laps, weather: C.weather, tod: C.tod, diff: C.diff, wear: C.wear, damage: C.damage, tyre: 'auto', formation: false, failures: C.rules === 'sim' || !C.rules ? 'rare' : 'off', wind: C.rules !== 'arcade', teams, drivers: field, mode: 'race' };
   const ids = field.map(d => d.id);
   base.gridOrder = C.grid === 'random' ? shuffle(ids.slice()) : simQualiTimes(base, T).map(x => x.id).filter(id => ids.includes(id));
   base.gridOrderOriginal = base.gridOrder;
@@ -372,17 +372,17 @@ function renderOnline() {
   const cfgEl = $('#on-cfg');
   if (host) {
     const tsel = document.createElement('div'); tsel.className = 'opt'; tsel.innerHTML = `<label>Circuito</label><select id="on-track" class="txt">${TRACKS.map(t => `<option value="${t.id}" ${t.id === C.track ? 'selected' : ''}>${t.gp}</option>`).join('')}</select>`;
-    cfgEl.append(tsel,
+    cfgEl.append(rulesPicker(C.rules || 'sim', (k, set) => { C.rules = k; C.wear = set.wear; if (k !== 'arcade') C.damage = set.damage === 'real' ? 'real' : 'visual'; netLobbySync(); }), tsel,
       segOpt('Vueltas', [[3, '3'], [5, '5'], [8, '8'], [12, '12'], [20, '20']], C.laps, v => { C.laps = v; netLobbySync(); }),
       segOpt('Clima', [['dry', '☀️'], ['cloudy', '☁️'], ['light', '🌦'], ['heavy', '⛈'], ['variable', '🔀']], C.weather, v => { C.weather = v; netLobbySync(); }),
       segOpt('Autos de la IA', [[true, 'Sí, grilla llena'], [false, 'No, solo nosotros']], C.ai, v => { C.ai = v; netLobbySync(); }),
       segOpt('Largada', [['sim', 'Clasificación simulada'], ['random', 'Al azar']], C.grid, v => { C.grid = v; netLobbySync(); }),
       segOpt('Dificultad de la IA', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']], C.diff, v => { C.diff = v; netLobbySync(); }),
-      segOpt('Daños', [['visual', 'Visuales'], ['real', 'Realistas']], C.damage, v => { C.damage = v; netLobbySync(); }));
+      ...(C.rules === 'arcade' ? [] : [segOpt('Daños', [['visual', 'Visuales'], ['real', 'Realistas']], C.damage, v => { C.damage = v; netLobbySync(); })]));
     $('#on-track').onchange = e => { C.track = e.target.value; netLobbySync(); };
     $('#on-go').onclick = () => { AUDIO.init(); AUDIO.click(); if (IS_TOUCH) goFullscreen(); netStartRace(); };
   } else {
-    cfgEl.innerHTML = `<div class="mut">${esc(trackName)} · ${C.laps} vueltas · ${({ dry: '☀️ seco', cloudy: '☁️ nublado', light: '🌦 lluvia', heavy: '⛈ tormenta', variable: '🔀 variable' })[C.weather] || ''} · ${C.ai ? 'con IA' : 'solo jugadores'} · IA ${({ easy: 'fácil', normal: 'normal', hard: 'difícil' })[C.diff] || ''}</div>`;
+    cfgEl.innerHTML = `<div class="mut">${(RULE_PRESETS[C.rules || 'sim'] || RULE_PRESETS.sim).ico} Reglas: <b>${(RULE_PRESETS[C.rules || 'sim'] || RULE_PRESETS.sim).name}</b> · ${esc(trackName)} · ${C.laps} vueltas · ${({ dry: '☀️ seco', cloudy: '☁️ nublado', light: '🌦 lluvia', heavy: '⛈ tormenta', variable: '🔀 variable' })[C.weather] || ''} · ${C.ai ? 'con IA' : 'solo jugadores'} · IA ${({ easy: 'fácil', normal: 'normal', hard: 'difícil' })[C.diff] || ''}</div>`;
   }
   $('#on-drv').onchange = e => { const v = e.target.value; if (host) { const pl = NET.players.find(p => p.id === 'host'); if (!NET.players.some(p => p.driver === v && p !== pl)) pl.driver = v; QS.driver = v; netLobbySync(); } else { QS.driver = v; NET.host.send({ t: 'pick', driver: v }); } };
   $('#on-leave').onclick = () => { AUDIO.click(); netLeave(); setTimeout(renderOnline, 200); };
