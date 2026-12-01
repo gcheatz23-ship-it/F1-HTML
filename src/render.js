@@ -510,7 +510,7 @@ function buildWorld(T, env) {
       n++; prev = true;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat); m.castShadow = false; m.receiveShadow = true; W.add(m); return m;
+    const m = new THREE.Mesh(g, mat); m.castShadow = false; m.receiveShadow = true; m.userData.noObs = true; W.add(m); return m;
   };
   const dside = new THREE.MeshStandardMaterial({ map: TEX.wall, roughness: 0.8, side: THREE.DoubleSide });
   const pitZone = k => { const s = k * DS; return s > T.pitIn || s < T.pitOut; };
@@ -554,7 +554,8 @@ function buildWorld(T, env) {
   gantry.position.set(gp.x, gp.y, gp.z); gantry.rotation.y = Math.atan2(gp.tx, gp.tz); W.add(gantry);
   const dark = new THREE.MeshStandardMaterial({ color: '#1d1f24', roughness: 0.6, metalness: 0.4 });
   const beam = new THREE.Mesh(BOX, dark); beam.scale.set(T.w + 8, 1.4, 0.8); beam.position.y = 7.5; gantry.add(beam);
-  for (const sx of [-1, 1]) { const post = new THREE.Mesh(BOX, dark); post.scale.set(0.6, 8, 0.6); post.position.set(sx * (T.w / 2 + 3.6), 4, 0); gantry.add(post); }
+  const gW = Math.max(T.w / 2 + 3.6, T.wl[gp.i] + 0.9, T.wr[gp.i] + 0.9); beam.scale.x = gW * 2 + 1.2; // los pilares van detrás de los muros
+  for (const sx of [-1, 1]) { const post = new THREE.Mesh(BOX, dark); post.scale.set(0.6, 8, 0.6); post.position.set(sx * gW, 4, 0); gantry.add(post); }
   const adG = new THREE.Mesh(new THREE.PlaneGeometry(T.w + 7, 1.2), new THREE.MeshBasicMaterial({ map: TEX.ads[0] })); adG.position.set(0, 7.5, -0.42); adG.rotation.y = Math.PI; gantry.add(adG);
   GFX.lights = [];
   for (let k = 0; k < 5; k++) {
@@ -650,9 +651,9 @@ function buildWorld(T, env) {
   for (const bbd of T.brakeBoards) {
     [150, 100, 50].forEach((dist, k) => {
       const s = bbd.i * DS + 70 - dist; const p = sampleAt(T, s);
-      const side = bbd.right ? 1 : -1, d = (side > 0 ? T.wr[p.i] : T.wl[p.i]) - 1.2;
+      const side = bbd.right ? 1 : -1, d = (side > 0 ? T.wr[p.i] : T.wl[p.i]) - 0.15; // sobre el muro (antes 1,2 m adelante y se atravesaban)
       const b = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: boardTex[k], side: THREE.DoubleSide }));
-      b.position.set(p.x + p.nx * side * d, p.y + 1.6, p.z + p.nz * side * d); b.rotation.y = Math.atan2(p.tx, p.tz); W.add(b);
+      b.position.set(p.x + p.nx * side * d, p.y + 2.1, p.z + p.nz * side * d); b.rotation.y = Math.atan2(p.tx, p.tz); W.add(b);
     });
   }
   // torres de iluminación (noche)
@@ -698,6 +699,7 @@ function buildWorld(T, env) {
   }
   buildPuddles(W, T); buildWindsocks(W, T);
   if (typeof buildAmbient === 'function') buildAmbient(W, T, env);
+  try { GFX.obstacles = collectObstacles(W, T); } catch (e) { GFX.obstacles = []; console.warn('obstáculos', e); }
   try { mergeStatic(W); } catch (e) { console.warn('mergeStatic', e); }
   return W;
 }
@@ -996,8 +998,49 @@ function carLOD(m, u) {
   if (L.one && far) { const broken = !!(u.fwL.visible === false || u.fwR.visible === false || u.wheels.some(W => !W.holder.visible)); if (broken !== !!L.broken) { L.broken = broken; L.one.visible = !broken; L.body.visible = broken; } }
   if (far) { u.helmet.visible = false; u.visor.visible = false; }
 }
+/* ---------- v1.6: obstáculos sólidos: todo lo que se ve y está al alcance del auto tiene choque ---------- */
+// devuelve cajas orientadas (planta) con su altura; la simulación decide cuáles quedan dentro de la zona alcanzable
+function collectObstacles(W, T) {
+  W.updateMatrixWorld(true);
+  const out = [], m4 = new THREE.Matrix4(), corners = [...Array(8)].map(() => new THREE.Vector3());
+  const soft = new Set(['arbusto', 'público', 'comisario', 'fotógrafo']);
+  let lbl = '';
+  const v3 = new THREE.Vector3(), pts = [];
+  // solo cuenta la parte baja del objeto (de la base hasta 1,7 m): los brazos de los faroles o los techos no frenan autos
+  const add = (geo, mat) => {
+    const P = geo.attributes.position, n = P.count; if (!n) return;
+    pts.length = 0; let ymin = 1e9;
+    for (let k = 0; k < n; k++) { v3.fromBufferAttribute(P, k).applyMatrix4(mat); pts.push(v3.x, v3.y, v3.z); if (v3.y < ymin) ymin = v3.y; }
+    let ux = mat.elements[0], uz = mat.elements[2]; let L = Math.hypot(ux, uz);
+    if (L < 1e-4) { ux = mat.elements[8]; uz = mat.elements[10]; L = Math.hypot(ux, uz) || 1; }
+    ux /= L; uz /= L;
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9, y1 = -1e9, ytop = -1e9;
+    for (let k = 0; k < pts.length; k += 3) {
+      const x = pts[k], y = pts[k + 1], z = pts[k + 2]; ytop = Math.max(ytop, y);
+      if (y > ymin + 1.7) continue;
+      const u = x * ux + z * uz, v = -x * uz + z * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); y1 = Math.max(y1, y);
+    }
+    if (u0 > u1) return;
+    const hu = (u1 - u0) / 2, hv = (v1 - v0) / 2, y0 = ymin; y1 = Math.min(ytop, ymin + 1.7);
+    if (ytop - ymin < 0.35 || hu > 130 || hv > 130 || (hu < 0.04 && hv < 0.04)) return;
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+    out.push({ cx: cu * ux - cv * uz, cz: cu * uz + cv * ux, ux, uz, hu: Math.max(hu, 0.08), hv: Math.max(hv, 0.08), y0, y1, lbl });
+  };
+  W.traverse(o => {
+    if (!(o.isMesh) || o.userData.noObs) return;
+    for (let q = o; q && q !== W; q = q.parent) { if (!q.visible || q.userData.noObs || q.userData.dyn || soft.has(q.userData.audit)) return; }
+    const g = o.geometry; if (!g || !g.attributes.position) return;
+    const mt = o.material; if (!mt || mt.type === 'ShaderMaterial' || mt.type === 'PointsMaterial' || (mt.transparent && mt.opacity < 0.5)) return;
+    if (g.attributes.position.count > 4000) return; // mallas enormes (terreno, ciudad): ya tienen su propio límite
+    lbl = (o.userData.audit || o.parent && o.parent.userData.audit || '') + ' ' + g.type + ' ' + mt.type + ' ' + (mt.color ? mt.color.getHexString() : '') + (o.isInstancedMesh ? ' inst' : '');
+    if (o.isInstancedMesh) { for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); m4.premultiply(o.matrixWorld); add(g, m4); } }
+    else add(g, o.matrixWorld);
+  });
+  return out;
+}
 /* ---------- v1.5: unir los objetos fijos que comparten material (cientos de llamadas de dibujo → unas pocas) ---------- */
 function mergeStatic(W) {
+  if (window.NO_MERGE) return; // solo para las pruebas
   const prot = new Set(), protMat = new Set(), skip = new Set([W, GFX.scene, GFX.world]);
   const addObj = o => { if (!o || skip.has(o)) return; o.traverse(x => prot.add(x)); };
   const scan = (v, d) => {
@@ -1145,6 +1188,20 @@ function updateCamera(car, dt, T) {
     target.set(best.x, best.y, best.z); look.set(car.x, y + 0.6, car.z);
     const dist = Math.hypot(best.x - car.x, best.z - car.z);
     fov = clamp(1800 / Math.max(dist, 10), 8, 60);
+    lerpK = 1;
+  }
+  // v1.6: mirar alrededor con el stick derecho: afuera la cámara gira alrededor del auto, adentro gira la cabeza
+  const fy = CAM.freeYaw || 0, fp = CAM.freePitch || 0;
+  if ((Math.abs(fy) > 0.005 || Math.abs(fp) > 0.005) && !isTvCam(mode) && !CAM.lookBack) {
+    const cs = Math.cos(fy), sn = Math.sin(fy);
+    if (mode === 'chase' || mode === 'far') {
+      const ox = target.x - car.x, oz = target.z - car.z;
+      target.set(car.x + ox * cs + oz * sn, target.y + Math.max(0, fp) * 5 - Math.min(0, fp) * 1.2, car.z - ox * sn + oz * cs);
+      const t = Math.min(1, Math.abs(fy) / 1.2); look.lerp(new THREE.Vector3(car.x, y + 0.9, car.z), t);
+    } else {
+      const lx = look.x - target.x, lz = look.z - target.z;
+      look.set(target.x + lx * cs + lz * sn, look.y + fp * 12, target.z - lx * sn + lz * cs);
+    }
     lerpK = 1;
   }
   if (CAM.lookBack && !isTvCam(mode)) {
@@ -1296,8 +1353,12 @@ function buildWindsocks(W, T) {
   const cone = new THREE.CylinderGeometry(0.22, 0.42, 2.4, 12, 1, true); cone.rotateZ(Math.PI / 2); cone.translate(1.25, 0, 0);
   const pole = new THREE.CylinderGeometry(0.06, 0.09, 6, 8); pole.translate(0, 3, 0);
   for (const f of [0.04, 0.37, 0.7]) {
-    const i = Math.floor(f * T.N) % T.N, side = f > 0.3 && f < 0.6 ? -1 : 1, dd = (side > 0 ? T.wr[i] : T.wl[i]) + 3.5;
-    const x = T.x[i] + T.nx[i] * side * dd, z = T.z[i] + T.nz[i] * side * dd, y = GFX.groundY ? GFX.groundY(x, z) : T.y[i];
+    const i = Math.floor(f * T.N) % T.N, side0 = f > 0.3 && f < 0.6 ? -1 : 1;
+    // buscar un lugar que no caiga sobre otro tramo de la pista (en Mónaco quedaba plantada en el asfalto)
+    let x = null, z = null;
+    for (const side of [side0, -side0]) { for (const extra of [3.5, 6, 9, 13]) { const dd = (side > 0 ? T.wr[i] : T.wl[i]) + extra, px = T.x[i] + T.nx[i] * side * dd, pz = T.z[i] + T.nz[i] * side * dd, ni = nearestIdx(T, px, pz); if (ni >= 0) { const l2 = (px - T.x[ni]) * T.nx[ni] + (pz - T.z[ni]) * T.nz[ni]; if (Math.abs(l2) < (l2 > 0 ? T.wr[ni] : T.wl[ni]) + 2) continue; } x = px; z = pz; break; } if (x != null) break; }
+    if (x == null) continue;
+    const y = GFX.groundY ? GFX.groundY(x, z) : T.y[i];
     const grp = new THREE.Group(); grp.position.set(x, y, z);
     const pm = new THREE.Mesh(pole, poleMat); pm.castShadow = true; grp.add(pm);
     const piv = new THREE.Group(); piv.position.y = 5.8; grp.add(piv);

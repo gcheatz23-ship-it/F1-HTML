@@ -31,8 +31,8 @@ const ACTIONS = [
   ['tower', 'Tabla compacta / completa'], ['mute', 'Silenciar'], ['pause', 'Pausa'],
 ];
 const DEF_KEYS = { accel: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], drs: ['Space', ''], ers: ['ShiftLeft', ''], up: ['KeyE', ''], down: ['KeyQ', ''], box: ['KeyP', ''], cam: ['KeyC', ''], look: ['KeyB', ''], reset: ['KeyR', ''], tower: ['Tab', ''], mute: ['KeyM', ''], pause: ['Escape', ''], compPrev: ['Comma', ''], compNext: ['Period', ''], mirror: ['KeyV', ''], radio: ['KeyT', ''], engMode: ['KeyF', ''], ersMode: ['KeyG', ''], photo: ['KeyH', ''], stratA: ['KeyY', ''], stratB: ['KeyN', ''], replay: ['KeyX', ''] };
-const DEF_PAD = { accel: 'b7', brake: 'b6', left: 'a0-', right: 'a0+', drs: 'b0', ers: 'b1', up: 'b5', down: 'b4', box: 'b2', cam: 'b3', look: 'b10', reset: 'b8', tower: 'b11', mute: '', pause: 'b9', compPrev: 'b14', compNext: 'b15', mirror: 'b16', radio: 'b13', engMode: 'b12', ersMode: 'a3-', photo: '', stratA: '', stratB: '', replay: 'b17' };
-function binds() { SET.keys = Object.assign({}, DEF_KEYS, SET.keys || {}); SET.pad = Object.assign({}, DEF_PAD, SET.pad || {}); if (!SET.padV19) { SET.padV19 = true; if (SET.pad.mirror === 'b12') { SET.pad.mirror = 'b16'; SET.pad.engMode = 'b12'; } if (SET.pad.mute === 'b16') SET.pad.mute = ''; } return SET; }
+const DEF_PAD = { accel: 'b7', brake: 'b6', left: 'a0-', right: 'a0+', drs: 'b0', ers: 'b1', up: 'b5', down: 'b4', box: 'b2', cam: 'b3', look: 'b10', reset: 'b8', tower: '', mute: '', pause: 'b9', compPrev: 'b14', compNext: 'b15', mirror: 'b16', radio: 'b13', engMode: 'b12', ersMode: 'b11', photo: '', stratA: '', stratB: '', replay: 'b17' };
+function binds() { SET.keys = Object.assign({}, DEF_KEYS, SET.keys || {}); SET.pad = Object.assign({}, DEF_PAD, SET.pad || {}); if (!SET.padV16) { SET.padV16 = true; if (SET.pad.ersMode === 'a3-') SET.pad.ersMode = 'b11'; if (SET.pad.tower === 'b11' && SET.pad.ersMode === 'b11') SET.pad.tower = ''; } /* v1.6: el stick derecho queda para mirar */ if (!SET.padV19) { SET.padV19 = true; if (SET.pad.mirror === 'b12') { SET.pad.mirror = 'b16'; SET.pad.engMode = 'b12'; } if (SET.pad.mute === 'b16') SET.pad.mute = ''; } return SET; }
 binds();
 const keyAct = code => { for (const [a] of ACTIONS) if (SET.keys[a] && SET.keys[a].includes(code)) return a; return null; };
 const KEYNAME = c => !c ? '—' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c.startsWith('Numpad') ? 'Num ' + c.slice(6) :
@@ -140,6 +140,18 @@ addEventListener('keydown', e => { if (APP.state === 'race' && /^Digit[1-5]$/.te
 const held = a => (SET.keys[a] || []).some(k => k && INPUT.keys[k]);
 const ERS_NAMES = ['🔋 Recarga', '⚡ Normal', '🔥 Ataque', '🏁 Vuelta rápida'], ERS_DESC = ['no despliega y recarga en recta', 'despliegue equilibrado', 'más potencia, gasta el doble', 'todo en una vuelta (clasificación)'];
 const PAD_HOLD = new Set(['accel', 'brake', 'left', 'right', 'drs', 'ers', 'look']);
+// v1.6: stick derecho para mirar alrededor (vuelve solo al centro al soltarlo)
+function freeLookTick(dt) {
+  const p = INPUT.dev === 'pad' ? (INPUT.padObj || null) : null;
+  let x = 0, y = 0;
+  if (p && p.axes && p.axes.length >= 4 && SET.freeLook !== false) {
+    const dz = Math.max(0.15, SET.deadzone || 0.1), f = v => Math.abs(v) < dz ? 0 : (v - Math.sign(v) * dz) / (1 - dz);
+    x = f(p.axes[2] || 0); y = f(p.axes[3] || 0);
+  }
+  const k = Math.min(1, dt * (x || y ? 9 : 6));
+  CAM.freeYaw = (CAM.freeYaw || 0) + (x * Math.PI * (CAM.mode === 'chase' || CAM.mode === 'far' ? 0.62 : 0.6) - (CAM.freeYaw || 0)) * k;
+  CAM.freePitch = (CAM.freePitch || 0) + (-y * 0.45 - (CAM.freePitch || 0)) * k;
+}
 function padValue(p, code) {
   if (!code || !p) return 0;
   if (code[0] === 'b') { const b = p.buttons[+code.slice(1)]; return b ? (b.value || (b.pressed ? 1 : 0)) : 0; }
@@ -330,7 +342,8 @@ function showFullscreenHelp() {
 function updateFsButton() {
   const b = $('#fs-btn'); if (!b) return;
   b.classList.toggle('hidden', !IS_TOUCH || IS_STANDALONE);
-  b.textContent = FS_API && isFullscreen() ? '⛶ Salir de pantalla completa' : (FS_API && !IS_IOS ? '⛶ Pantalla completa' : '⛶ Pantalla completa (cómo jugar sin barras)');
+  const out = FS_API && isFullscreen();
+  b.innerHTML = `<span>⛶</span>${out ? 'Salir' : 'Pantalla'}`; b.title = out ? 'Salir de pantalla completa' : (FS_API && !IS_IOS ? 'Pantalla completa' : 'Pantalla completa (cómo jugar sin barras)');
 }
 document.addEventListener('fullscreenchange', updateFsButton); document.addEventListener('webkitfullscreenchange', updateFsButton);
 function applyTouchMode() {
@@ -466,6 +479,7 @@ function renderSettings() {
     segOpt('Estilo de HUD', [['classic', 'Clásico'], ['wheel', 'Pantalla del volante']], SET.hudStyle || 'classic', v => { SET.hudStyle = v; saveSettings(); }),
     segOpt('Radio con voz', [[true, 'Sí'], [false, 'No']], SET.voice, v => { SET.voice = v; saveSettings(); }),
     segOpt('Comentarista', [['off', 'No'], ['text', 'Texto'], ['voice', 'Texto y voz']], SET.comm || 'text', v => { SET.comm = v; saveSettings(); }),
+    segOpt('Mirar con el stick derecho (control)', [[true, 'Sí'], [false, 'No']], SET.freeLook !== false, v => { SET.freeLook = v; saveSettings(); }),
     segOpt('Resolución dinámica', [[true, 'Sí (recomendado)'], [false, 'No']], SET.dynRes !== false, v => { SET.dynRes = v; saveSettings(); }),
     segOpt('Calidad gráfica', [['low', 'Baja'], ['mid', 'Media'], ['high', 'Alta'], ['ultra', 'Ultra']], SET.quality, v => { SET.quality = v; saveSettings(); setQuality(v); toast('Calidad ' + { low: 'Baja', mid: 'Media', high: 'Alta', ultra: 'Ultra' }[v] + ' · ' + QDESC[v] + (APP.state === 'menu' ? '' : ' (vegetación y público: al cargar el próximo circuito)')); }),
     segOpt('Línea ideal', [['off', 'No'], ['corners', 'Curvas'], ['full', 'Completa']], SET.line, v => { SET.line = v; saveSettings(); }),
@@ -655,6 +669,7 @@ function startSessionNow(cfg) {
   race.teamOrder = cfg.teams.map(t => t.id);
   APP.race = race; APP.T = T;
   buildWorld(T, { tod, dusk, rain: race.rain, wet: race.wetness, cloudy: race.cloud > 0.6, teams: cfg.teams }); APP.duskMsg = false;
+  try { race.setObstacles(GFX.obstacles || []); } catch (e) { console.warn('obstáculos', e); }
   if (GFX.wxBase) GFX.wxBase.last = null; updateWeatherVisuals(race.cloud, race.rain);
   if (GFX.fx && GFX.fx.rain && race.wind) GFX.fx.rain.wind = [Math.sin(race.wind.dir) * race.wind.v * 0.8, Math.cos(race.wind.dir) * race.wind.v * 0.8];
   const startTyre = (pos) => rain > 0.6 ? 'W' : rain > 0.2 ? 'I' : (pos < 10 ? (Math.random() < 0.6 ? 'S' : 'M') : (Math.random() < 0.5 ? 'M' : 'H'));
@@ -2787,6 +2802,7 @@ function loop(now) {
     document.body.classList.toggle('cam-helmet', CAM.mode === 'helmet' && APP.state === 'race');
     document.body.classList.toggle('hud-wheel', SET.hudStyle === 'wheel');
     syncCars(race, dt, CAM.mode, p); updateSafetyCars(race, dt); updateDryLine(race); try { updateAmbient(race, APP.state === 'race' ? dt * (race.timeScale || 1) : 0); } catch (e) { }
+    freeLookTick(dt);
     if (APP.intro && race.state === 'grid') { introCamera(race, APP.intro.t, APP.intro.dur); introCards(race, APP.intro); } else updateCamera(CAM.mode === 'dir' ? directorTarget(race, dt) : (APP.dirFollow || p), dt, race.T);
     updatePuddles(race); updateWindsocks(race, now / 1000);
     updateLife(APP.state === 'race' ? dt : 0, race, p);

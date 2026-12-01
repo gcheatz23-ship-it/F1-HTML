@@ -120,17 +120,26 @@
   <section id="s-menu" class="screen">
     <div class="menu-wrap">
       <div class="logo"><span class="f1">F1</span><div class="sub">GRAN PREMIO 3D · <em>Edición Definitiva</em></div></div>
-      <nav class="mainnav">
-        <button data-go="quick" class="big">🏁 Carrera rápida <small>Elegí piloto, circuito, clima y largá</small></button>
-        <button data-go="career" class="big">🏆 Modo carrera <small>Como piloto o como dueño de escudería</small></button>
-        <button data-go="online" class="big">🌐 Online <small>Jugá con amigos con un código de sala</small></button>
-        <div class="row2"><button data-go="tt">⏱️ Contrarreloj</button><button data-go="director">🎧 Director de equipo</button></div>
-        <div class="row2"><button data-go="lic">🪪 Licencias</button><button data-go="scenarios">📜 Escenarios</button></div>
-        <div class="row2"><button data-go="training">🎓 Entrenamiento</button><button data-go="challenges">🎯 Desafíos</button></div>
-        <div class="row2"><button data-go="garage">🎨 Mi auto</button><button data-go="ach">🏅 Logros</button></div>
-        <div class="row2"><button data-go="replays">🎬 Repeticiones</button><button data-go="album">📷 Álbum</button></div>
-        <div class="row2"><button data-go="settings">⚙️ Ajustes</button><button data-go="controls">🎮 Controles</button></div>
-        <button id="fs-btn" class="hidden">⛶ Pantalla completa</button>
+      <nav class="mm">
+        <div class="mm-primary">
+          <button data-go="quick" class="mm-card mm-hot"><span class="mm-ico">🏁</span><b>Carrera rápida</b><small>Elegí piloto, circuito y clima</small></button>
+          <button data-go="career" class="mm-card"><span class="mm-ico">🏆</span><b>Modo carrera</b><small>Piloto o dueño de escudería</small></button>
+          <button data-go="online" class="mm-card"><span class="mm-ico">🌐</span><b>Online</b><small>Con amigos, con un código</small></button>
+          <button data-go="tt" class="mm-card"><span class="mm-ico">⏱️</span><b>Contrarreloj</b><small>Contra tu fantasma</small></button>
+        </div>
+        <div class="mm-label">Más modos</div>
+        <div class="mm-chips">
+          <button data-go="director">🎧 Director</button><button data-go="lic">🪪 Licencias</button><button data-go="scenarios">📜 Escenarios</button><button data-go="training" title="Entrenamiento de frenada">🎓 Frenada</button><button data-go="challenges">🎯 Desafíos</button>
+        </div>
+        <div class="mm-icons">
+          <button data-go="garage" title="Mi auto"><span>🎨</span>Mi auto</button>
+          <button data-go="ach" title="Logros y estadísticas"><span>🏅</span>Logros</button>
+          <button data-go="replays" title="Repeticiones"><span>🎬</span>Repes</button>
+          <button data-go="album" title="Álbum de podios"><span>📷</span>Álbum</button>
+          <button data-go="controls" title="Controles"><span>🎮</span>Controles</button>
+          <button data-go="settings" title="Ajustes"><span>⚙️</span>Ajustes</button>
+          <button id="fs-btn" class="hidden" title="Pantalla completa"><span>⛶</span>Pantalla</button>
+        </div>
       </nav>
       <div class="foot">26 circuitos con trazado real · datos de pistas: bacinger/f1-circuits (MIT) · juego no oficial, sin relación con Formula 1</div>
     </div>
