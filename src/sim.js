@@ -95,6 +95,11 @@ class Race {
     this.diff = opts.diff != null ? opts.diff : 0.93;
     this.wearMode = opts.wear || 'fast';
     this.damageMode = opts.damage || 'real';
+    // reglas de la partida: 'arcade' = sin daños, choques suaves y solo se sancionan los límites de pista
+    this.rules = opts.rules || 'sim';
+    if (this.rules === 'arcade') this.damageMode = 'off';
+    this.pens = this.rules === 'arcade' ? 'limits' : 'all';
+    this.soft = this.rules === 'arcade';
     this.fastest = { t: Infinity, car: null };
     this.timeScale = 1; this.rng = mulberry32((Math.random() * 1e9) | 0);
     this.ttBest = null;
@@ -222,7 +227,7 @@ class Race {
     if (this.state === 'lights') {
       this.lightsT += dt;
       const p = this.player;
-      if (p && this.mode === 'race' && !p.jumpStart && p.gridS != null) { const g = sampleAt(this.T, p.gridS), gx = g.x + g.nx * p.gridLat, gz = g.z + g.nz * p.gridLat; if (Math.hypot(p.x - gx, p.z - gz) > 0.7) { p.jumpStart = true; this.emit('jumpStart', { car: p }); } }
+      if (p && this.mode === 'race' && this.pens !== 'limits' && !p.jumpStart && p.gridS != null) { const g = sampleAt(this.T, p.gridS), gx = g.x + g.nx * p.gridLat, gz = g.z + g.nz * p.gridLat; if (Math.hypot(p.x - gx, p.z - gz) > 0.7) { p.jumpStart = true; this.emit('jumpStart', { car: p }); } }
       const n = Math.min(5, Math.floor(this.lightsT / 0.9));
       if (n > this.lightsOn && this.netRole !== 'client') { this.lightsOn = n; this.emit('light', { n }); }
       if (this.lightsT >= this.outT && this.netRole !== 'client') { this.state = 'run'; this.lightsOn = 0; this.goT = this.time; this.emit('go'); this.applyLaunch(); this.planFailures(); if (this.player && this.player.jumpStart && !this.player.jumpPen) { this.player.jumpPen = true; this.addPenalty(this.player, 5, 'salida en falso'); } if (this.opts.wetStartSC && this.rain > 0.6 && this.opts.scMode === 'sc' && this.mode === 'race') { this.vsc = { until: this.time + 45, start: this.time, sc: true }; this.deploySC(); this.emit('vsc', { on: true, sc: true, wetStart: true }); } for (const c of this.cars) { c.lapStart = this.time; c.secStart = this.time; } }
@@ -776,6 +781,7 @@ class Race {
     if (c.remote) return;
     if (c.isSC) return;
     if (c.retired || c.finished && type !== 'limits') return;
+    if (this.pens === 'limits' && type !== 'limits') return; // arcade: no se investigan choques ni Safety Car
     if (type === 'limits' && this.time - (c.lastLimInv || -9) < 2) return; c.lastLimInv = this.time;
     const labels = { limits: this.mode === 'race' ? 'Límites de pista' + (info && info.corner ? ' · ' + info.corner : '') : 'Límites de pista (tiempo de vuelta)', collision: 'Provocar una colisión' + (info && info.victim ? ' con ' + info.victim.driver.short : ''), crash: 'Accidente grave', vsc: this.ghostSC ? 'Pasar el auto del VSC (delta)' : 'Exceso de velocidad bajo VSC', scPass: 'Adelantar al Safety Car', scOvertake: 'Adelantar bajo Safety Car' + (info && info.victim ? ' a ' + info.victim.driver.short : '') };
     const v = { car: c, type, info: info || {}, at: this.time + 3 + this.rng() * 4, label: labels[type], done: false };
@@ -815,6 +821,7 @@ class Race {
   pendingFor(c, type) { return this.inv.some(v => v.car === c && v.type === type && !v.done); }
   verdict(c, kind, result, text, extra) { this.emit('verdict', Object.assign({ car: c, kind, result, text }, extra || {})); }
   addPenalty(c, secs, why, noPts) {
+    if (this.pens === 'limits' && !/^límites de pista|ventaja fuera de pista/.test(why)) return; // arcade: solo límites de pista
     c.penalty += secs; c.penList = c.penList || []; c.penList.push(secs + ' s: ' + why);
     if (c.finished) c.finishTime += secs; // sanción después de la bandera: se suma al tiempo final
     const sl = noPts ? 0 : secs >= 20 ? 3 : secs >= 10 ? 2 : 1; c.slp = (c.slp || 0) + sl;
@@ -824,18 +831,19 @@ class Race {
   // stop & go: entrar a boxes y quedarse 10 s detenido sin que toquen el auto, en las próximas 3 vueltas (en las últimas 3 se convierte en +20 s)
   // (en este juego el pit lane es corto: un drive-through costaría menos que 5 s, por eso la sanción más dura es el stop & go)
   driveThrough(c, why) {
-    if (c.retired || c.dtPen) return;
+    if (c.retired || c.dtPen || this.pens === 'limits') return;
     const lapsLeft = this.laps - c.lap + 1;
     if (this.mode !== 'race' || c.finished || this.leaderDone || lapsLeft <= 3) return this.addPenalty(c, 20, why + ' (stop & go convertido en tiempo)');
     c.dtPen = { why, by: c.lap + 3, served: false }; c.slp = (c.slp || 0) + 3;
     this.verdict(c, 'dt', 'dt', `STOP & GO 10 s · ${why} · cumplir antes de la vuelta ${c.dtPen.by + 1}`, { sl: 3 });
   }
   pitSpeeding(c, kmh) {
+    if (this.pens === 'limits') return;
     if (this.mode === 'race') this.addPenalty(c, 5, `exceso de velocidad en el pit lane (${kmh} km/h, límite ${Math.round(PIT_LIMIT * 3.6)})`);
     else this.verdict(c, 'pitspeed', 'warn', `Exceso de velocidad en el pit lane (${kmh} km/h) · multa al equipo`);
   }
   dsq(c, why) {
-    if (c.dsq) return; c.dsq = true; c.dsqT = this.time; c.slp = (c.slp || 0) + 3;
+    if (c.dsq || this.pens === 'limits') return; c.dsq = true; c.dsqT = this.time; c.slp = (c.slp || 0) + 3;
     if (!c.finished) this.retire(c, 'Descalificado · ' + why); else c.retireReason = 'Descalificado · ' + why;
     this.verdict(c, 'dsq', 'dsq', 'DESCALIFICADO · ' + why);
   }
@@ -1047,10 +1055,10 @@ class Race {
         A.x -= nx * sep; A.z -= nz * sep; B.x += nx * sep; B.z += nz * sep;
         const rvx = B.vx - A.vx, rvz = B.vz - A.vz, vn = rvx * nx + rvz * nz;
         if (vn < 0) {
-          const e = 0.25, j = -(1 + e) * vn / 2; // masas iguales
+          const e = this.soft ? 0.12 : 0.25, j = -(1 + e) * vn / 2; // masas iguales
           A.vx -= nx * j; A.vz -= nz * j; B.vx += nx * j; B.vz += nz * j;
           // torsión según punto de contacto
-          const tq = (o, car, sgn) => { const fxx = Math.sin(car.h), fzz = Math.cos(car.h); const cross = (fxx * nz - fzz * nx) * o * sgn; car.yawRate = clamp(car.yawRate + cross * j * 0.06, -3, 3); };
+          const tq = (o, car, sgn) => { const fxx = Math.sin(car.h), fzz = Math.cos(car.h); const cross = (fxx * nz - fzz * nx) * o * sgn; car.yawRate = clamp(car.yawRate + cross * j * (this.soft ? 0.012 : 0.06), this.soft ? -0.8 : -3, this.soft ? 0.8 : 3); };
           tq(hit.oa, A, -1); tq(hit.ob, B, 1);
           const sev = -vn;
           // choque muy fuerte (velocidad de impacto > 150 km/h): quedan fuera los dos
@@ -1309,7 +1317,7 @@ class Race {
     }
   }
   finish(c) {
-    if (this.laps >= 5 && this.wearMode !== 'off' && !this.hadRain && c.usedCompounds.size < 2 && !c.retired && !c.remote) {
+    if (this.laps >= 5 && this.pens !== 'limits' && this.wearMode !== 'off' && !this.hadRain && c.usedCompounds.size < 2 && !c.retired && !c.remote) {
       c.penalty += 30; this.verdict(c, 'pen', 'pen', '+30 s · no usó dos compuestos de neumáticos', { secs: 30 });
     }
     c.finished = true; c.finishTime = this.time - this.goT + c.penalty; c.finishRank = this.finishOrder.length; c.lapsDone = c.lap - 1;

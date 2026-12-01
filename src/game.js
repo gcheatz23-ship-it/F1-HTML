@@ -443,6 +443,23 @@ function scModeOpt() {
   el.title = 'Safety Car físico: un auto real que podés chocar y no se puede adelantar (+10 s). VSC: un auto fantasma gris que marca el delta; si lo pasás, +5 s.';
   return el;
 }
+// reglas por partida: cada preset ajusta varias opciones de una vez (después se pueden cambiar sueltas)
+const RULE_PRESETS = {
+  arcade: { ico: '🕹', name: 'Arcade', txt: 'Sin daños ni trompos por choques. Solo se sancionan los límites de pista. Frenado asistido, sin desgaste ni fallas.', set: { damage: 'off', failures: 'off', wear: 'off', formation: false, wind: false } },
+  normal: { ico: '🏁', name: 'Normal', txt: 'Todas las sanciones, daños solo visuales, desgaste acelerado y sin fallas mecánicas.', set: { damage: 'visual', failures: 'off', wear: 'fast', formation: false, wind: true } },
+  sim: { ico: '🎯', name: 'Simulación', txt: 'Como la F1 de verdad: daños realistas, todas las sanciones, desgaste real y fallas raras.', set: { damage: 'real', failures: 'rare', wear: 'real', formation: true, wind: true } },
+};
+function rulesPicker(cur, onPick) {
+  const d = document.createElement('div'); d.className = 'rules-pick';
+  d.innerHTML = '<label>Reglas de la partida</label><div class="rules-row"></div><p class="rules-txt"></p>';
+  const row = d.querySelector('.rules-row'), txt = d.querySelector('.rules-txt');
+  const draw = v => { txt.textContent = (RULE_PRESETS[v] || RULE_PRESETS.sim).txt; row.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === v)); };
+  for (const [k, r] of Object.entries(RULE_PRESETS)) {
+    const b = document.createElement('button'); b.dataset.r = k; b.innerHTML = `<span>${r.ico}</span>${r.name}`;
+    b.onclick = () => { AUDIO.click(); draw(k); onPick(k, r.set); }; row.appendChild(b);
+  }
+  draw(cur || 'sim'); return d;
+}
 function segOpt(label, values, cur, onSet) {
   const d = document.createElement('div'); d.className = 'opt';
   d.innerHTML = `<label>${label}</label><div class="seg"></div>`;
@@ -485,7 +502,7 @@ function renderSettings() {
     segOpt('Línea ideal', [['off', 'No'], ['corners', 'Curvas'], ['full', 'Completa']], SET.line, v => { SET.line = v; saveSettings(); }),
     segOpt('Largada', [[true, 'Con embrague (vos manejás las vueltas)'], [false, 'Automática']], SET.clutch !== false, v => { SET.clutch = v; saveSettings(); }),
     segOpt('Pit stop', [[true, 'Interactivo (salís con la luz verde)'], [false, 'Automático']], SET.pitGame !== false, v => { SET.pitGame = v; saveSettings(); if (APP.race) APP.race.opts.pitGame = v; }),
-    segOpt('Asistencia de frenado', [[true, 'Sí'], [false, 'No']], SET.brakeAssist, v => { SET.brakeAssist = v; saveSettings(); if (APP.race) APP.race.opts.brakeAssist = v; }),
+    segOpt('Asistencia de frenado', [[true, 'Sí'], [false, 'No']], SET.brakeAssist, v => { SET.brakeAssist = v; saveSettings(); if (APP.race) APP.race.opts.brakeAssist = v || APP.race.rules === 'arcade'; }),
     segOpt('Unidades', [['kmh', 'km/h'], ['mph', 'mph']], SET.units, v => { SET.units = v; saveSettings(); }),
     segOpt('Dirección táctil', [['slide', 'Deslizar'], ['buttons', 'Botones'], ['tilt', 'Inclinar']], SET.touchSteer, v => { SET.touchSteer = v; if (v === 'tilt') enableTilt(); saveSettings(); applyTouchMode(); }),
     rangeOpt('Sensibilidad de inclinación', SET.tiltSens, v => { SET.tiltSens = v; saveSettings(); }),
@@ -562,6 +579,7 @@ function openSetup(mode) {
     if (![5, 8, 12, 20].includes(QS.laps)) QS.laps = 8;
   }
   if (mode === 'race') {
+    o.append(rulesPicker(QS.rules || 'sim', (k, set) => { QS.rules = k; Object.assign(QS, set); const y = o.scrollTop; openSetup(mode); $('#setup-opts').scrollTop = y; }));
     const eras = [['modern', 'Actual'], ['60s', 'Leyendas 60s'], ['80s', 'Turbo 80s'], ['90s', 'V10 90s']]; if (protoUnlocked()) eras.push(['proto', '🚀 Prototipos del futuro']); else if (QS.era === 'proto') QS.era = 'modern';
     o.append(
       segOpt('Vueltas', [[3, '3'], [5, '5'], [8, '8'], [12, '12'], [20, '20']], QS.laps, v => QS.laps = v),
@@ -591,7 +609,7 @@ function openSetup(mode) {
     segOpt('Fallas mecánicas', [['off', 'No'], ['rare', 'Raras'], ['often', 'Frecuentes']], QS.failures || 'rare', v => QS.failures = v),
     segOpt('Viento', [[true, 'Sí'], [false, 'No']], QS.wind !== false, v => QS.wind = v),
     segOpt('Punto por vuelta rápida', [[false, 'No (reglamento 2025)'], [true, 'Sí (2019-2024)']], !!QS.flPoint, v => QS.flPoint = v),
-    segOpt('Daños', [['off', 'No'], ['visual', 'Visuales'], ['real', 'Realistas']], QS.damage, v => QS.damage = v),
+    ...(QS.rules === 'arcade' ? [] : [segOpt('Daños', [['off', 'No'], ['visual', 'Visuales'], ['real', 'Realistas']], QS.damage, v => QS.damage = v)]),
   );
   $('#driver-pick').classList.toggle('hidden', false);
   show('setup');
@@ -600,7 +618,7 @@ $('#setup-go').onclick = () => {
   AUDIO.init(); AUDIO.click(); if (IS_TOUCH) goFullscreen(); if (SET.touchSteer === 'tilt') enableTilt(); LS.set('quick', QS);
   const drv = DRIVERS.find(d => d.id === QS.driver);
   const cfg = {
-    kind: 'quick', track: QS.track, laps: QS.laps, weather: QS.weather, tod: QS.tod, diff: QS.diff, wear: QS.wear, damage: QS.damage, tyre: QS.tyre,
+    kind: 'quick', rules: APP.setupMode === 'race' ? (QS.rules || 'sim') : 'sim', track: QS.track, laps: QS.laps, weather: QS.weather, tod: QS.tod, diff: QS.diff, wear: QS.wear, damage: QS.damage, tyre: QS.tyre,
     teams: TEAMS.map(t => Object.assign({}, t, { reliability: 0.8, pitCrew: 0.4 + (t.perf - 78) / 40 })), drivers: DRIVERS.map(d => Object.assign({}, d)), playerId: drv.id,
   };
   // carrera de leyendas: autos y pilotos ficticios de otra época (vos manejás con tu piloto)
@@ -665,7 +683,7 @@ function startSessionNow(cfg) {
   const dusk = tod === 'dusk'; if (dusk) tod = 'night'; // atardecer → noche: se arma de noche y arranca con luz de atardecer
   const mode = cfg.mode;
   const baseCloud = tod === 'night' ? 0.25 : (T.def.sky === 'cloudy' ? 0.5 : T.def.sky === 'desert' ? 0.12 : 0.32);
-  const race = new Race({ track: T, mode, laps: mode === 'race' ? cfg.laps : 999, diff: DIFF[cfg.diff] || 0.95, rain, variable, weatherMode: cfg.weather || 'dry', baseCloud, wear: cfg.wear, damage: cfg.damage, vsc: scMode() !== 'off', scMode: scMode(), formation: cfg.kind === 'quick' ? QS.formation !== false : cfg.formation !== false, failures: cfg.kind === 'quick' ? (QS.failures || 'rare') : (cfg.failures || 'rare'), wind: cfg.kind === 'quick' ? QS.wind !== false : cfg.wind !== false, flPoint: cfg.kind === 'quick' ? !!QS.flPoint : !!cfg.flPoint, puRisk: cfg.puRisk || 0, wetStartSC: true, brakeAssist: SET.brakeAssist, ambient: tod === 'night' ? 22 : 27, netRole: cfg.kind === 'online' ? cfg.net : null, clutch: SET.clutch !== false && cfg.kind !== 'scenario', pitGame: SET.pitGame !== false });
+  const race = new Race({ track: T, mode, laps: mode === 'race' ? cfg.laps : 999, diff: DIFF[cfg.diff] || 0.95, rain, variable, weatherMode: cfg.weather || 'dry', baseCloud, wear: cfg.wear, damage: cfg.damage, rules: cfg.rules || 'sim', vsc: scMode() !== 'off', scMode: scMode(), formation: cfg.kind === 'quick' ? QS.formation !== false : cfg.formation !== false, failures: cfg.kind === 'quick' ? (QS.failures || 'rare') : (cfg.failures || 'rare'), wind: cfg.kind === 'quick' ? QS.wind !== false : cfg.wind !== false, flPoint: cfg.kind === 'quick' ? !!QS.flPoint : !!cfg.flPoint, puRisk: cfg.puRisk || 0, wetStartSC: true, brakeAssist: SET.brakeAssist || cfg.rules === 'arcade', ambient: tod === 'night' ? 22 : 27, netRole: cfg.kind === 'online' ? cfg.net : null, clutch: SET.clutch !== false && cfg.kind !== 'scenario' && cfg.rules !== 'arcade', pitGame: SET.pitGame !== false });
   race.teamOrder = cfg.teams.map(t => t.id);
   APP.race = race; APP.T = T;
   buildWorld(T, { tod, dusk, rain: race.rain, wet: race.wetness, cloudy: race.cloud > 0.6, teams: cfg.teams }); APP.duskMsg = false;
